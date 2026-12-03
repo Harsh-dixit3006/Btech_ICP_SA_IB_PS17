@@ -16,6 +16,12 @@ const generationSchema = new mongoose.Schema(
     storeName: {
       type: String,
       required: true,
+      trim: true,
+    },
+    fileName: {
+      type: String,
+      trim: true,
+      default: '',
     },
     resolvedModules: {
       type: [String],
@@ -23,10 +29,17 @@ const generationSchema = new mongoose.Schema(
     },
     fileCount: {
       type: Number,
+      min: 0,
       default: 0,
     },
     sizeBytes: {
       type: Number,
+      min: 0,
+      default: 0,
+    },
+    durationMs: {
+      type: Number,
+      min: 0,
       default: 0,
     },
     status: {
@@ -41,6 +54,10 @@ const generationSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+generationSchema.index({ ownerId: 1, createdAt: -1 });
+generationSchema.index({ status: 1, createdAt: -1 });
+generationSchema.index({ buildId: 1, createdAt: -1 });
 
 export const Generation =
   mongoose.models.Generation || mongoose.model('Generation', generationSchema);

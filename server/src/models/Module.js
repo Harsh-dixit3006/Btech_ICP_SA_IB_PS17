@@ -8,15 +8,22 @@ const moduleSchema = new mongoose.Schema(
       unique: true,
       trim: true,
       lowercase: true,
+      minlength: 2,
+      maxlength: 40,
+      match: /^[a-z0-9_-]+$/,
     },
     name: {
       type: String,
       required: true,
       trim: true,
+      minlength: 2,
+      maxlength: 80,
     },
     description: {
       type: String,
       required: true,
+      trim: true,
+      maxlength: 500,
     },
     dependsOn: {
       type: [String],
@@ -36,6 +43,7 @@ const moduleSchema = new mongoose.Schema(
     },
     category: {
       type: String,
+      trim: true,
       default: 'Core',
     },
     order: {
@@ -44,6 +52,7 @@ const moduleSchema = new mongoose.Schema(
     },
     icon: {
       type: String,
+      trim: true,
       default: 'Box',
     },
     isActive: {
@@ -53,5 +62,7 @@ const moduleSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+moduleSchema.index({ isActive: 1, order: 1, key: 1 });
 
 export const Module = mongoose.models.Module || mongoose.model('Module', moduleSchema);

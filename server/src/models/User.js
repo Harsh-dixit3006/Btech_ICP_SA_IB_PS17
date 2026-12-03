@@ -29,9 +29,24 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    lastLoginAt: {
+      type: Date,
+      default: null,
+    },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+    toJSON: {
+      transform(_doc, ret) {
+        delete ret.passwordHash;
+        delete ret.__v;
+        return ret;
+      },
+    },
+  }
 );
+
+userSchema.index({ role: 1, isActive: 1 });
 
 userSchema.methods.toSafeObject = function () {
   return {
@@ -40,6 +55,7 @@ userSchema.methods.toSafeObject = function () {
     email: this.email,
     role: this.role,
     isActive: this.isActive,
+    lastLoginAt: this.lastLoginAt,
     createdAt: this.createdAt,
   };
 };
