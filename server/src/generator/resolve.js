@@ -1,6 +1,5 @@
 import { DEFAULT_MODULE_CATALOGUE } from '../config/moduleCatalogue.js';
 import { AppError } from '../utils/response.js';
-
 function toCatalogueMap(customCatalogue = null) {
   const catalogueList =
     Array.isArray(customCatalogue) && customCatalogue.length > 0
