@@ -1,4 +1,5 @@
 import fs from 'fs-extra';
+import mongoose from 'mongoose';
 import { Build } from '../models/Build.js';
 import { Generation } from '../models/Generation.js';
 import { Module } from '../models/Module.js';
@@ -7,23 +8,27 @@ import {
   getDownloadRecord,
   removeDownloadRecord,
 } from '../generator/generate.js';
-import { sendError, sendSuccess } from '../utils/response.js';
+import { buildPaginationMeta, parsePagination, sendError, sendSuccess } from '../utils/response.js';
 
 export async function generateProject(req, res, next) {
   let buildDoc = null;
-  try {
-    const payload = req.body || {};
+  const startedAt = Date.now();
+  const payload = req.validatedBody || req.body || {};
 
-    if (payload.buildId) {
-      buildDoc = await Build.findById(payload.buildId);
-      if (!buildDoc) {
-        return sendError(res, 'NOT_FOUND', 'Referenced build configuration not found', 404);
-      }
-      if (buildDoc.ownerId.toString() !== req.user._id.toString()) {
-        return sendError(res, 'FORBIDDEN', 'You do not own this build configuration', 403);
-      }
+  if (payload.buildId) {
+    if (!mongoose.Types.ObjectId.isValid(payload.buildId)) {
+      return sendError(res, 'INVALID_ID', 'Invalid buildId identifier', 400);
     }
+    buildDoc = await Build.findById(payload.buildId);
+    if (!buildDoc) {
+      return sendError(res, 'NOT_FOUND', 'Referenced build configuration not found', 404);
+    }
+    if (buildDoc.ownerId.toString() !== req.user._id.toString()) {
+      return sendError(res, 'FORBIDDEN', 'You do not own this build configuration', 403);
+    }
+  }
 
+  try {
     const rawConfig = buildDoc && !payload.store
       ? {
           store: buildDoc.store.toObject(),
@@ -50,9 +55,11 @@ export async function generateProject(req, res, next) {
       buildId: buildDoc ? buildDoc._id : null,
       ownerId: req.user._id,
       storeName: rawConfig.store?.name || 'Store',
+      fileName: result.fileName,
       resolvedModules: result.resolvedModules,
       fileCount: result.fileCount,
       sizeBytes: result.sizeBytes,
+      durationMs: Date.now() - startedAt,
       status: 'SUCCESS',
     });
 
@@ -77,10 +84,11 @@ export async function generateProject(req, res, next) {
       await Generation.create({
         buildId: buildDoc ? buildDoc._id : null,
         ownerId: req.user._id,
-        storeName: req.body?.store?.name || buildDoc?.store?.name || 'Unknown Store',
-        resolvedModules: Array.isArray(req.body?.modules) ? req.body.modules : [],
+        storeName: payload.store?.name || buildDoc?.store?.name || 'Unknown Store',
+        resolvedModules: Array.isArray(payload.modules) ? payload.modules : [],
         fileCount: 0,
         sizeBytes: 0,
+        durationMs: Date.now() - startedAt,
         status: 'FAILED',
         errorMessage: err.message || 'Generation failed',
       }).catch(() => {});
@@ -120,11 +128,40 @@ export async function downloadGeneratedZip(req, res, next) {
 
 export async function listMyGenerations(req, res, next) {
   try {
-    const generations = await Generation.find({ ownerId: req.user._id })
-      .sort({ createdAt: -1 })
-      .limit(25)
-      .lean();
-    return sendSuccess(res, { generations }, 'Generation history retrieved');
+    const pagination = parsePagination(req.query, 25, 100);
+    const filter = { ownerId: req.user._id };
+    const [generations, total] = await Promise.all([
+      Generation.find(filter)
+        .sort({ createdAt: -1 })
+        .skip(pagination.skip)
+        .limit(pagination.limit)
+        .lean(),
+      Generation.countDocuments(filter),
+    ]);
+
+    return sendSuccess(
+      res,
+      {
+        generations,
+        pagination: buildPaginationMeta(pagination, total),
+      },
+      'Generation history retrieved'
+    );
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function getGenerationById(req, res, next) {
+  try {
+    const generation = await Generation.findById(req.params.id).lean();
+    if (!generation) {
+      return sendError(res, 'NOT_FOUND', 'Generation record not found', 404);
+    }
+    if (generation.ownerId.toString() !== req.user._id.toString() && req.user.role !== 'ADMIN') {
+      return sendError(res, 'FORBIDDEN', 'You do not have access to this generation record', 403);
+    }
+    return sendSuccess(res, { generation }, 'Generation record retrieved');
   } catch (err) {
     return next(err);
   }

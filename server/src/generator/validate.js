@@ -142,6 +142,16 @@ export const resolveSavedBuildSchema = z.object({
   options: moduleOptionsSchema.optional(),
 });
 
+export const generateRequestSchema = z.union([
+  storeConfigSchema,
+  z.object({
+    buildId: z.string().trim().min(1, 'buildId is required'),
+    store: storeMetadataSchema.optional(),
+    modules: z.array(z.string().trim().min(1)).min(1).optional(),
+    options: moduleOptionsSchema.optional(),
+  }),
+]);
+
 export function validateStoreConfiguration(payload, customCatalogue = null) {
   const parsed = storeConfigSchema.safeParse(payload);
   if (!parsed.success) {

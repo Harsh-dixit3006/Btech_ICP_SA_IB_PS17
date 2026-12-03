@@ -8,7 +8,7 @@ import {
   storeConfigSchema,
   validateStoreConfiguration,
 } from '../generator/validate.js';
-import { sendError, sendSuccess } from '../utils/response.js';
+import { buildPaginationMeta, parsePagination, sendError, sendSuccess } from '../utils/response.js';
 
 async function getCatalogueFromDb() {
   const mods = await Module.find().sort({ order: 1 }).lean();
@@ -64,10 +64,29 @@ export async function createBuild(req, res, next) {
 
 export async function listMyBuilds(req, res, next) {
   try {
-    const builds = await Build.find({ ownerId: req.user._id })
-      .sort({ updatedAt: -1 })
-      .lean();
-    return sendSuccess(res, { builds, total: builds.length }, 'Saved builds retrieved');
+    const filter = { ownerId: req.user._id };
+    const hasPagination = req.query?.page !== undefined || req.query?.limit !== undefined;
+    if (!hasPagination) {
+      const builds = await Build.find(filter).sort({ updatedAt: -1 }).lean();
+      return sendSuccess(res, { builds, total: builds.length }, 'Saved builds retrieved');
+    }
+
+    const pagination = parsePagination(req.query, 25, 100);
+
+    const [builds, total] = await Promise.all([
+      Build.find(filter).sort({ updatedAt: -1 }).skip(pagination.skip).limit(pagination.limit).lean(),
+      Build.countDocuments(filter),
+    ]);
+
+    return sendSuccess(
+      res,
+      {
+        builds,
+        total,
+        pagination: buildPaginationMeta(pagination, total),
+      },
+      'Saved builds retrieved'
+    );
   } catch (err) {
     return next(err);
   }
