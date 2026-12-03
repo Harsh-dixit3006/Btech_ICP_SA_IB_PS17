@@ -1,6 +1,10 @@
 # ForgeCart — Autonomous E-Commerce Builder
 
+
 ForgeCart is a full-stack MERN developer configurator and deterministic code-generation platform. Users design an e-commerce store configuration, select modules, resolve dependencies automatically, review the generated file tree and `.env.example`, and download a complete, runnable MERN e-commerce project packaged as a ZIP archive.
+
+## Deployed Link
+https://forgecartt.onrender.com/
 
 ## Folder Structure
 
