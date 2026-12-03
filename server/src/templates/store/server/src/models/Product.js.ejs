@@ -1,0 +1,33 @@
+import mongoose from 'mongoose';
+
+const productSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    description: { type: String, default: '' },
+    price: { type: Number, required: true, min: 0 },
+    stock: { type: Number, default: 0, min: 0 },
+    featured: { type: Boolean, default: false },
+    <% if (options.products.categoriesEnabled) { %>
+    category: { type: String, default: 'General', trim: true },
+    <% } %>
+    <% if (options.products.variantsEnabled) { %>
+    variants: [
+      {
+        label: { type: String, required: true },
+        sku: { type: String, default: '' },
+        stock: { type: Number, default: 0 },
+      },
+    ],
+    <% } %>
+    images: {
+      type: [String],
+      default: [],
+    },
+    averageRating: { type: Number, default: 0 },
+    reviewCount: { type: Number, default: 0 },
+  },
+  { timestamps: true }
+);
+
+export const Product = mongoose.models.Product || mongoose.model('Product', productSchema);

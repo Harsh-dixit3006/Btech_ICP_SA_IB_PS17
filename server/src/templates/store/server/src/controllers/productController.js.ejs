@@ -1,0 +1,118 @@
+import { Product } from '../models/Product.js';
+<% if (has('search')) { %>import { buildProductSearchQuery, buildProductSort } from './searchController.js';<% } %>
+
+export async function listProducts(req, res, next) {
+  try {
+    <% if (has('search')) { %>
+    const query = buildProductSearchQuery(req.query);
+    const sort = buildProductSort(req.query.sort);
+    <% } else { %>
+    const query = {};
+    if (req.query.category && req.query.category !== 'All') {
+      query.category = String(req.query.category);
+    }
+    const sort = { createdAt: -1 };
+    <% } %>
+
+    const products = await Product.find(query).sort(sort).lean();
+    return res.json({
+      success: true,
+      data: { products },
+      message: 'Products retrieved',
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function getProductById(req, res, next) {
+  try {
+    const product = await Product.findById(req.params.id).lean();
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'NOT_FOUND', message: 'Product not found' },
+      });
+    }
+    return res.json({
+      success: true,
+      data: { product },
+      message: 'Product retrieved',
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function createProduct(req, res, next) {
+  try {
+    const { name, description, price, stock, category, images, variants, featured } = req.body || {};
+    if (!name || price === undefined) {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Product name and price are required' },
+      });
+    }
+    const slug = `${String(name)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')}-${Date.now().toString().slice(-4)}`;
+
+    const product = await Product.create({
+      name: String(name).trim(),
+      slug,
+      description: String(description || ''),
+      price: Number(price),
+      stock: Number(stock || 0),
+      featured: Boolean(featured),
+      <% if (options.products.categoriesEnabled) { %>
+      category: String(category || 'General'),
+      <% } %>
+      <% if (options.products.variantsEnabled) { %>
+      variants: Array.isArray(variants) ? variants : [],
+      <% } %>
+      images: Array.isArray(images) ? images : [],
+    });
+
+    return res.status(201).json({
+      success: true,
+      data: { product },
+      message: 'Product created',
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function updateProduct(req, res, next) {
+  try {
+    const product = await Product.findByIdAndUpdate(req.params.id, req.body, {
+      new: true,
+      runValidators: true,
+    });
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'NOT_FOUND', message: 'Product not found' },
+      });
+    }
+    return res.json({ success: true, data: { product }, message: 'Product updated' });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function deleteProduct(req, res, next) {
+  try {
+    const deleted = await Product.findByIdAndDelete(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'NOT_FOUND', message: 'Product not found' },
+      });
+    }
+    return res.json({ success: true, data: { id: req.params.id }, message: 'Product deleted' });
+  } catch (err) {
+    return next(err);
+  }
+}

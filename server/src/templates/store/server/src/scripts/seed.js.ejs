@@ -1,0 +1,144 @@
+import 'dotenv/config';
+import mongoose from 'mongoose';
+<% if (has('auth')) { %>import bcrypt from 'bcryptjs';<% } %>
+import { connectDB } from '../config/db.js';
+<% if (has('auth')) { %>import { User } from '../models/User.js';<% } %>
+<% if (has('products')) { %>import { Product } from '../models/Product.js';<% } %>
+<% if (has('coupons')) { %>import { Coupon } from '../models/Coupon.js';<% } %>
+
+const SAMPLE_PRODUCTS = [
+  {
+    name: 'Studio Wireless Headphones',
+    slug: 'studio-wireless-headphones',
+    description: 'Closed-back acoustic wireless headphones with active noise isolation and 40-hour battery life.',
+    price: 249,
+    category: 'Audio',
+    stock: 28,
+    images: ['https://placehold.co/600x450/111827/e5e7eb?text=Studio+Headphones'],
+    variants: [
+      { label: 'Matte Black', sku: 'SWH-BLK', stock: 16 },
+      { label: 'Brushed Silver', sku: 'SWH-SLV', stock: 12 },
+    ],
+    featured: true,
+  },
+  {
+    name: 'Titanium Field Watch',
+    slug: 'titanium-field-watch',
+    description: 'Grade-5 brushed titanium case with sapphire crystal and automatic mechanical movement.',
+    price: 389,
+    category: 'Watches',
+    stock: 15,
+    images: ['https://placehold.co/600x450/111827/e5e7eb?text=Titanium+Watch'],
+    variants: [
+      { label: '40mm Slate', sku: 'TFW-40S', stock: 9 },
+      { label: '38mm Charcoal', sku: 'TFW-38C', stock: 6 },
+    ],
+    featured: true,
+  },
+  {
+    name: 'Mechanical Keycap Kit',
+    slug: 'mechanical-keycap-kit',
+    description: 'Double-shot PBT keycap set engineered for 65%, 75%, and full-size tactile keyboards.',
+    price: 79,
+    category: 'Accessories',
+    stock: 45,
+    images: ['https://placehold.co/600x450/111827/e5e7eb?text=Mechanical+Keycaps'],
+    variants: [{ label: 'Graphite ANSI', sku: 'MKK-GRP', stock: 45 }],
+    featured: true,
+  },
+  {
+    name: 'Anodized Desk Organizer',
+    slug: 'anodized-desk-organizer',
+    description: 'CNC-milled aluminum desk tray with modular compartments for daily workspace tools.',
+    price: 64,
+    category: 'Workspace',
+    stock: 32,
+    images: ['https://placehold.co/600x450/111827/e5e7eb?text=Desk+Organizer'],
+    variants: [{ label: 'Space Gray', sku: 'ADO-GRY', stock: 32 }],
+    featured: false,
+  },
+  {
+    name: 'USB-C Braided Dock Cable',
+    slug: 'usb-c-braided-dock-cable',
+    description: 'High-speed 240W power delivery and 40Gbps data transfer cable with aluminum housings.',
+    price: 34,
+    category: 'Accessories',
+    stock: 60,
+    images: ['https://placehold.co/600x450/111827/e5e7eb?text=USB-C+Cable'],
+    variants: [
+      { label: '1.5m Obsidian', sku: 'UBC-15', stock: 35 },
+      { label: '2.0m Obsidian', sku: 'UBC-20', stock: 25 },
+    ],
+    featured: false,
+  },
+];
+
+async function runSeed() {
+  await connectDB();
+
+  <% if (has('auth')) { %>
+  const adminEmail = process.env.ADMIN_EMAIL || 'admin@store.local';
+  const adminPassword = process.env.ADMIN_PASSWORD || 'Admin123!';
+  const existingAdmin = await User.findOne({ email: adminEmail });
+  if (!existingAdmin) {
+    await User.create({
+      name: 'Store Administrator',
+      email: adminEmail,
+      passwordHash: await bcrypt.hash(adminPassword, 10),
+      role: 'admin',
+    });
+    console.log(`Seeded admin account: ${adminEmail}`);
+  }
+
+  const customerEmail = 'customer@store.local';
+  const existingCustomer = await User.findOne({ email: customerEmail });
+  if (!existingCustomer) {
+    await User.create({
+      name: 'Demo Customer',
+      email: customerEmail,
+      passwordHash: await bcrypt.hash('Customer123!', 10),
+      role: 'customer',
+    });
+    console.log(`Seeded customer account: ${customerEmail}`);
+  }
+  <% } %>
+
+  <% if (has('products')) { %>
+  const productCount = await Product.countDocuments();
+  if (productCount === 0) {
+    await Product.insertMany(SAMPLE_PRODUCTS);
+    console.log(`Seeded ${SAMPLE_PRODUCTS.length} sample products.`);
+  }
+  <% } %>
+
+  <% if (has('coupons')) { %>
+  const couponCount = await Coupon.countDocuments();
+  if (couponCount === 0) {
+    await Coupon.insertMany([
+      {
+        code: 'WELCOME10',
+        discountType: 'percentage',
+        value: 10,
+        usageLimit: 100,
+        isActive: true,
+      },
+      {
+        code: 'SAVE25',
+        discountType: 'fixed',
+        value: 25,
+        usageLimit: 50,
+        isActive: true,
+      },
+    ]);
+    console.log('Seeded promo coupons: WELCOME10, SAVE25');
+  }
+  <% } %>
+
+  await mongoose.disconnect();
+  console.log('Seed completed cleanly.');
+}
+
+runSeed().catch((err) => {
+  console.error('Seed error:', err);
+  process.exit(1);
+});

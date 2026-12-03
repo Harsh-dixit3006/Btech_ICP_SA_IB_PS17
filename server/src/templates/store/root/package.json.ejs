@@ -1,0 +1,17 @@
+{
+  "name": "<%= store.slug %>",
+  "version": "1.0.0",
+  "private": true,
+  "description": <%- JSON.stringify(store.description || store.name + ' MERN E-Commerce Store') %>,
+  "scripts": {
+    "install:all": "npm install && npm --prefix server install && npm --prefix client install",
+    "dev": "npx concurrently -n server,client -c blue,green \"npm run dev:server\" \"npm run dev:client\"",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "seed": "npm --prefix server run seed",
+    "build": "npm --prefix client run build"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

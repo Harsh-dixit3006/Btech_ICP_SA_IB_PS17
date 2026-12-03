@@ -1,0 +1,90 @@
+import { Coupon } from '../models/Coupon.js';
+
+export async function validateCoupon(req, res, next) {
+  try {
+    const { code, subtotal = 0 } = req.body || {};
+    if (!code) {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Coupon code is required' },
+      });
+    }
+
+    const coupon = await Coupon.findOne({
+      code: String(code).trim().toUpperCase(),
+      isActive: true,
+    }).lean();
+
+    if (!coupon) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'INVALID_COUPON', message: 'Coupon code not found or inactive' },
+      });
+    }
+
+    if (coupon.expiresAt && new Date(coupon.expiresAt) <= new Date()) {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'COUPON_EXPIRED', message: 'This coupon has expired' },
+      });
+    }
+
+    <% if (options.coupons.usageLimitsEnabled) { %>
+    if (coupon.usageLimit && coupon.usedCount >= coupon.usageLimit) {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'COUPON_LIMIT_REACHED', message: 'Coupon redemption limit reached' },
+      });
+    }
+    <% } %>
+
+    const amount = Number(subtotal) || 0;
+    const discountAmount =
+      coupon.discountType === 'percentage'
+        ? Number(((amount * coupon.value) / 100).toFixed(2))
+        : Math.min(amount, coupon.value);
+
+    return res.json({
+      success: true,
+      data: {
+        code: coupon.code,
+        discountType: coupon.discountType,
+        value: coupon.value,
+        discountAmount,
+      },
+      message: 'Coupon applied',
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function listCoupons(_req, res, next) {
+  try {
+    const coupons = await Coupon.find().sort({ createdAt: -1 }).lean();
+    return res.json({ success: true, data: { coupons }, message: 'Coupons loaded' });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function createCoupon(req, res, next) {
+  try {
+    const { code, discountType, value, usageLimit } = req.body || {};
+    if (!code || !discountType || !value) {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Code, discountType, and value are required' },
+      });
+    }
+    const coupon = await Coupon.create({
+      code: String(code).trim().toUpperCase(),
+      discountType,
+      value: Number(value),
+      usageLimit: Number(usageLimit) || 100,
+    });
+    return res.status(201).json({ success: true, data: { coupon }, message: 'Coupon created' });
+  } catch (err) {
+    return next(err);
+  }
+}

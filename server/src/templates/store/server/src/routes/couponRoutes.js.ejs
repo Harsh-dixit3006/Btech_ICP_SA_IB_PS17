@@ -1,0 +1,11 @@
+import { Router } from 'express';
+import { createCoupon, listCoupons, validateCoupon } from '../controllers/couponController.js';
+import { protect, requireAdmin } from '../middleware/auth.js';
+
+const router = Router();
+
+router.post('/validate', validateCoupon);
+router.get('/', protect, requireAdmin, listCoupons);
+router.post('/', protect, requireAdmin, createCoupon);
+
+export default router;

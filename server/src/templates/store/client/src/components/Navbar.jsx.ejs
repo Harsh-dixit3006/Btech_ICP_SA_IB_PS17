@@ -1,0 +1,84 @@
+import { Link } from 'react-router-dom';
+import { ShoppingCart, Heart, Shield, LogOut } from 'lucide-react';
+import { STORE_CONFIG } from '../services/api.js';
+<% if (has('auth')) { %>import { useAuth } from '../context/AuthContext.jsx';<% } %>
+<% if (has('cart')) { %>import { useCart } from '../context/CartContext.jsx';<% } %>
+
+export default function Navbar() {
+  <% if (has('auth')) { %>const { user, logout } = useAuth();<% } %>
+  <% if (has('cart')) { %>const { cart } = useCart();<% } %>
+
+  return (
+    <header className="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-30">
+      <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between gap-6">
+        <Link to="/" className="flex items-center gap-3 font-semibold text-lg text-white whitespace-nowrap shrink-0">
+          {STORE_CONFIG.logoUrl ? (
+            <img
+              src={STORE_CONFIG.logoUrl}
+              alt={STORE_CONFIG.name}
+              className="w-7 h-7 rounded object-cover"
+              referrerPolicy="no-referrer"
+            />
+          ) : null}
+          <span>{STORE_CONFIG.name}</span>
+        </Link>
+
+        <nav className="flex items-center gap-6 text-sm text-slate-300">
+          <Link to="/" className="hover:text-white whitespace-nowrap">Home</Link>
+          {/* @MODULE_NAV_LINKS */}
+          <% if (has('orders')) { %>
+          {user && <Link to="/orders" className="hover:text-white whitespace-nowrap">Orders</Link>}
+          <% } %>
+          <% if (has('wishlist')) { %>
+          {user && (
+            <Link to="/wishlist" className="hover:text-white flex items-center gap-1 whitespace-nowrap">
+              <Heart className="w-4 h-4" />
+              <span>Wishlist</span>
+            </Link>
+          )}
+          <% } %>
+          <% if (has('admin')) { %>
+          {user?.role === 'admin' && (
+            <Link to="/admin" className="hover:text-white flex items-center gap-1 whitespace-nowrap">
+              <Shield className="w-4 h-4" />
+              <span>Admin</span>
+            </Link>
+          )}
+          <% } %>
+        </nav>
+
+        <div className="flex items-center gap-3 shrink-0">
+          <% if (has('cart')) { %>
+          <Link
+            to="/cart"
+            className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-700 text-sm text-slate-200 hover:bg-slate-800 whitespace-nowrap"
+          >
+            <ShoppingCart className="w-4 h-4" />
+            <span>Cart ({cart?.itemCount || 0})</span>
+          </Link>
+          <% } %>
+
+          <% if (has('auth')) { %>
+          {user ? (
+            <button
+              onClick={logout}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 text-sm text-slate-200 hover:bg-slate-700 whitespace-nowrap"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>Sign Out</span>
+            </button>
+          ) : (
+            <Link
+              to="/login"
+              style={{ backgroundColor: STORE_CONFIG.theme }}
+              className="px-4 py-1.5 rounded-lg text-sm font-medium text-white hover:opacity-90 whitespace-nowrap"
+            >
+              Sign In
+            </Link>
+          )}
+          <% } %>
+        </div>
+      </div>
+    </header>
+  );
+}

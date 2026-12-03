@@ -1,0 +1,46 @@
+export function buildProductSearchQuery(queryParams = {}) {
+  const filter = {};
+  if (queryParams.q) {
+    const term = String(queryParams.q).trim();
+    if (term) {
+      filter.$or = [
+        { name: { $regex: term, $options: 'i' } },
+        { description: { $regex: term, $options: 'i' } },
+      ];
+    }
+  }
+
+  if (queryParams.category && queryParams.category !== 'All') {
+    filter.category = String(queryParams.category);
+  }
+
+  <% if (options.search.priceRangeFilter) { %>
+  const minPrice = Number(queryParams.minPrice);
+  const maxPrice = Number(queryParams.maxPrice);
+  if (!Number.isNaN(minPrice) && queryParams.minPrice !== '' && queryParams.minPrice !== undefined) {
+    filter.price = { ...(filter.price || {}), $gte: minPrice };
+  }
+  if (!Number.isNaN(maxPrice) && queryParams.maxPrice !== '' && queryParams.maxPrice !== undefined) {
+    filter.price = { ...(filter.price || {}), $lte: maxPrice };
+  }
+  <% } %>
+
+  return filter;
+}
+
+export function buildProductSort(sortParam) {
+  <% if (options.search.sortOptions) { %>
+  switch (sortParam) {
+    case 'price_asc':
+      return { price: 1 };
+    case 'price_desc':
+      return { price: -1 };
+    case 'name_asc':
+      return { name: 1 };
+    default:
+      return { createdAt: -1 };
+  }
+  <% } else { %>
+  return { createdAt: -1 };
+  <% } %>
+}

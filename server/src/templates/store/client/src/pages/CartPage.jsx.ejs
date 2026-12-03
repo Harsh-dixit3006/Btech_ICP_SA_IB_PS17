@@ -1,0 +1,148 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Trash2, ArrowRight } from 'lucide-react';
+import { useCart } from '../context/CartContext.jsx';
+import { api, formatMoney, STORE_CONFIG } from '../services/api.js';
+
+export default function CartPage() {
+  const { cart, updateQuantity, removeItem } = useCart();
+  <% if (has('coupons')) { %>
+  const [couponCode, setCouponCode] = useState('');
+  const [couponResult, setCouponResult] = useState(null);
+  const [couponError, setCouponError] = useState('');
+
+  async function handleApplyCoupon(e) {
+    e.preventDefault();
+    setCouponError('');
+    try {
+      const res = await api.post('/coupons/validate', {
+        code: couponCode,
+        subtotal: cart.subtotal,
+      });
+      setCouponResult(res.data?.data);
+    } catch (err) {
+      setCouponResult(null);
+      setCouponError(err.response?.data?.error?.message || 'Invalid coupon');
+    }
+  }
+  <% } %>
+
+  const discount = <%- has('coupons') ? '(couponResult?.discountAmount || 0)' : '0' %>;
+  const total = Math.max(0, cart.subtotal - discount);
+
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold text-white">Shopping Cart</h1>
+
+      {cart.items.length === 0 ? (
+        <div className="rounded-xl border border-slate-800 bg-slate-900 p-10 text-center space-y-4">
+          <p className="text-slate-400">Your cart is currently empty.</p>
+          <Link
+            to="/products"
+            style={{ backgroundColor: STORE_CONFIG.theme }}
+            className="inline-block px-5 py-2.5 rounded-lg text-sm font-medium text-white"
+          >
+            Browse Products
+          </Link>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="lg:col-span-2 space-y-4">
+            {cart.items.map((item) => (
+              <div
+                key={`${item.productId}-${item.variant}`}
+                className="flex items-center justify-between gap-4 rounded-xl border border-slate-800 bg-slate-900 p-4"
+              >
+                <div className="space-y-1">
+                  <h3 className="font-semibold text-white">{item.name}</h3>
+                  {item.variant && <p className="text-xs text-slate-400">Variant: {item.variant}</p>}
+                  <p className="text-sm font-mono text-slate-300">{formatMoney(item.price)}</p>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center border border-slate-700 rounded-lg overflow-hidden">
+                    <button
+                      onClick={() => updateQuantity(item.productId, item.quantity - 1, item.variant)}
+                      className="px-2.5 py-1 text-slate-300 hover:bg-slate-800"
+                    >
+                      -
+                    </button>
+                    <span className="px-3 py-1 text-sm font-mono">{item.quantity}</span>
+                    <button
+                      onClick={() => updateQuantity(item.productId, item.quantity + 1, item.variant)}
+                      className="px-2.5 py-1 text-slate-300 hover:bg-slate-800"
+                    >
+                      +
+                    </button>
+                  </div>
+
+                  <span className="w-24 text-right font-mono font-semibold text-white">
+                    {formatMoney(item.lineTotal)}
+                  </span>
+
+                  <button
+                    onClick={() => removeItem(item.productId)}
+                    className="p-2 text-slate-400 hover:text-red-400"
+                    aria-label="Remove item"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="rounded-xl border border-slate-800 bg-slate-900 p-6 space-y-4 h-fit">
+            <h2 className="text-lg font-semibold text-white">Order Summary</h2>
+            <div className="flex justify-between text-sm text-slate-300">
+              <span>Subtotal</span>
+              <span className="font-mono">{formatMoney(cart.subtotal)}</span>
+            </div>
+
+            <% if (has('coupons')) { %>
+            <form onSubmit={handleApplyCoupon} className="flex gap-2">
+              <input
+                type="text"
+                value={couponCode}
+                onChange={(e) => setCouponCode(e.target.value)}
+                placeholder="Promo code (e.g. WELCOME10)"
+                className="flex-1 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+              />
+              <button
+                type="submit"
+                className="px-3 py-2 rounded-lg bg-slate-800 text-xs font-medium text-white hover:bg-slate-700"
+              >
+                Apply
+              </button>
+            </form>
+            {couponError && <p className="text-xs text-red-400">{couponError}</p>}
+            {couponResult && (
+              <div className="flex justify-between text-sm text-teal-400">
+                <span>Discount ({couponResult.code})</span>
+                <span className="font-mono">-{formatMoney(couponResult.discountAmount)}</span>
+              </div>
+            )}
+            <% } %>
+
+            <div className="border-t border-slate-800 pt-3 flex justify-between font-semibold text-white">
+              <span>Total</span>
+              <span className="font-mono">{formatMoney(total)}</span>
+            </div>
+
+            <% if (has('orders')) { %>
+            <Link
+              to="/checkout"
+              state={{ couponCode: <%- has('coupons') ? "couponResult?.code || ''" : "''" %> }}
+              style={{ backgroundColor: STORE_CONFIG.theme }}
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium text-white hover:opacity-90"
+            >
+              <span>Proceed to Checkout</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+            <% } %>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

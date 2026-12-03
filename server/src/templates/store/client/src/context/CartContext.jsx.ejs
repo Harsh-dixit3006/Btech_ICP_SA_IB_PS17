@@ -1,0 +1,50 @@
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { api } from '../services/api.js';
+<% if (has('auth')) { %>import { useAuth } from './AuthContext.jsx';<% } %>
+
+const CartContext = createContext(null);
+
+export function CartProvider({ children }) {
+  const [cart, setCart] = useState({ items: [], subtotal: 0, itemCount: 0 });
+  <% if (has('auth')) { %>const { token } = useAuth();<% } %>
+
+  const refreshCart = useCallback(async () => {
+    try {
+      const res = await api.get('/cart');
+      setCart(res.data?.data || { items: [], subtotal: 0, itemCount: 0 });
+    } catch {
+      setCart({ items: [], subtotal: 0, itemCount: 0 });
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshCart();
+  }, [refreshCart<% if (has('auth')) { %>, token<% } %>]);
+
+  async function addItem(productId, quantity = 1, variant = '') {
+    const res = await api.post('/cart/items', { productId, quantity, variant });
+    setCart(res.data?.data || cart);
+  }
+
+  async function updateQuantity(productId, quantity, variant = '') {
+    const res = await api.patch('/cart/items', { productId, quantity, variant });
+    setCart(res.data?.data || cart);
+  }
+
+  async function removeItem(productId) {
+    const res = await api.delete(`/cart/items/${productId}`);
+    setCart(res.data?.data || cart);
+  }
+
+  return (
+    <CartContext.Provider
+      value={{ cart, refreshCart, addItem, updateQuantity, removeItem }}
+    >
+      {children}
+    </CartContext.Provider>
+  );
+}
+
+export function useCart() {
+  return useContext(CartContext);
+}

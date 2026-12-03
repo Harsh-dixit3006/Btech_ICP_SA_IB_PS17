@@ -1,0 +1,12 @@
+import { STORE_CONFIG } from '../services/api.js';
+
+export default function Footer() {
+  return (
+    <footer className="border-t border-slate-800 bg-slate-900/50 py-6 mt-12">
+      <div className="max-w-6xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+        <span>{STORE_CONFIG.name} · Currency: {STORE_CONFIG.currency}</span>
+        <span>Modules: {STORE_CONFIG.modules.join(', ')}</span>
+      </div>
+    </footer>
+  );
+}

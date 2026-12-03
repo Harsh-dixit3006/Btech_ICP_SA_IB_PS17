@@ -1,0 +1,47 @@
+import mongoose from 'mongoose';
+
+const cartItemSchema = new mongoose.Schema(
+  {
+    productId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Product',
+      required: true,
+    },
+    quantity: {
+      type: Number,
+      required: true,
+      min: 1,
+      max: <%= options.cart.maxQuantityPerItem %>,
+    },
+    variant: {
+      type: String,
+      default: '',
+    },
+  },
+  { _id: false }
+);
+
+const cartSchema = new mongoose.Schema(
+  {
+    <% if (has('auth')) { %>
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      index: true,
+      default: null,
+    },
+    <% } %>
+    sessionId: {
+      type: String,
+      index: true,
+      default: null,
+    },
+    items: {
+      type: [cartItemSchema],
+      default: [],
+    },
+  },
+  { timestamps: true }
+);
+
+export const Cart = mongoose.models.Cart || mongoose.model('Cart', cartSchema);

@@ -1,0 +1,128 @@
+import { useEffect, useState } from 'react';
+import { Search } from 'lucide-react';
+import ProductCard from '../components/ProductCard.jsx';
+import { api } from '../services/api.js';
+
+export default function ProductsPage() {
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('All');
+  <% if (has('search') && options.search.sortOptions) { %>
+  const [sort, setSort] = useState('newest');
+  <% } %>
+  <% if (has('search') && options.search.priceRangeFilter) { %>
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
+  <% } %>
+
+  useEffect(() => {
+    setLoading(true);
+    const params = {};
+    if (query.trim()) params.q = query.trim();
+    if (category !== 'All') params.category = category;
+    <% if (has('search') && options.search.sortOptions) { %>
+    params.sort = sort;
+    <% } %>
+    <% if (has('search') && options.search.priceRangeFilter) { %>
+    if (minPrice) params.minPrice = minPrice;
+    if (maxPrice) params.maxPrice = maxPrice;
+    <% } %>
+
+    api
+      .get('/products', { params })
+      .then((res) => setProducts(res.data?.data?.products || []))
+      .catch(() => setProducts([]))
+      .finally(() => setLoading(false));
+  }, [query, category<% if (has('search') && options.search.sortOptions) { %>, sort<% } %><% if (has('search') && options.search.priceRangeFilter) { %>, minPrice, maxPrice<% } %>]);
+
+  const categories = ['All', 'Audio', 'Watches', 'Accessories', 'Workspace'];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-white">Catalog</h1>
+          <p className="text-sm text-slate-400">Browse all available products</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <% if (has('search')) { %>
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search products..."
+              className="pl-9 pr-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white"
+            />
+          </div>
+          <% } %>
+
+          <% if (options.products.categoriesEnabled) { %>
+          <select
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            className="px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white"
+          >
+            {categories.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+          </select>
+          <% } %>
+
+          <% if (has('search') && options.search.priceRangeFilter) { %>
+          <input
+            type="number"
+            placeholder="Min"
+            value={minPrice}
+            onChange={(e) => setMinPrice(e.target.value)}
+            className="w-20 px-2.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white"
+          />
+          <input
+            type="number"
+            placeholder="Max"
+            value={maxPrice}
+            onChange={(e) => setMaxPrice(e.target.value)}
+            className="w-20 px-2.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white"
+          />
+          <% } %>
+
+          <% if (has('search') && options.search.sortOptions) { %>
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value)}
+            className="px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white"
+          >
+            <option value="newest">Newest</option>
+            <option value="price_asc">Price: Low to High</option>
+            <option value="price_desc">Price: High to Low</option>
+            <option value="name_asc">Name: A-Z</option>
+          </select>
+          <% } %>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="h-72 rounded-xl border border-slate-800 bg-slate-900 animate-pulse" />
+          ))}
+        </div>
+      ) : products.length === 0 ? (
+        <div className="rounded-xl border border-slate-800 bg-slate-900 p-10 text-center text-slate-400">
+          No matching products found.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {products.map((product) => (
+            <ProductCard key={product._id} product={product} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

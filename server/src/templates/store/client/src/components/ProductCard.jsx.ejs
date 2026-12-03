@@ -1,0 +1,67 @@
+import { Link } from 'react-router-dom';
+import { ShoppingCart, Star } from 'lucide-react';
+import { formatMoney, STORE_CONFIG } from '../services/api.js';
+<% if (has('cart')) { %>import { useCart } from '../context/CartContext.jsx';<% } %>
+
+export default function ProductCard({ product }) {
+  <% if (has('cart')) { %>const { addItem } = useCart();<% } %>
+
+  return (
+    <div className="rounded-xl border border-slate-800 bg-slate-900 overflow-hidden flex flex-col">
+      <Link to={`/products/${product._id}`} className="block aspect-[4/3] bg-slate-800 overflow-hidden">
+        {product.images?.[0] ? (
+          <img
+            src={product.images[0]}
+            alt={product.name}
+            className="w-full h-full object-cover hover:scale-105 transition-transform"
+            referrerPolicy="no-referrer"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-slate-500 text-sm">
+            {product.name}
+          </div>
+        )}
+      </Link>
+      <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center justify-between text-xs text-slate-400">
+            <span>{product.category || 'Catalog'}</span>
+            <% if (has('reviews')) { %>
+            {product.reviewCount > 0 && (
+              <span className="inline-flex items-center gap-1 text-amber-400">
+                <Star className="w-3.5 h-3.5 fill-current" />
+                {product.averageRating} ({product.reviewCount})
+              </span>
+            )}
+            <% } %>
+          </div>
+          <Link to={`/products/${product._id}`} className="block font-semibold text-white hover:underline">
+            {product.name}
+          </Link>
+          <p className="text-sm text-slate-400 line-clamp-2">{product.description}</p>
+        </div>
+
+        <div className="flex items-center justify-between pt-2 border-t border-slate-800">
+          <span className="font-mono font-semibold text-white">{formatMoney(product.price)}</span>
+          <% if (has('cart')) { %>
+          <button
+            onClick={() => addItem(product._id, 1, product.variants?.[0]?.label || '')}
+            style={{ backgroundColor: STORE_CONFIG.theme }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-white hover:opacity-90"
+          >
+            <ShoppingCart className="w-3.5 h-3.5" />
+            <span>Add</span>
+          </button>
+          <% } else { %>
+          <Link
+            to={`/products/${product._id}`}
+            className="text-xs font-medium text-slate-300 hover:text-white"
+          >
+            View details
+          </Link>
+          <% } %>
+        </div>
+      </div>
+    </div>
+  );
+}

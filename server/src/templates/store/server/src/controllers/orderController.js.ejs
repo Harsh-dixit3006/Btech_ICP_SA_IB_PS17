@@ -1,0 +1,150 @@
+import { Cart } from '../models/Cart.js';
+import { Order } from '../models/Order.js';
+import { Product } from '../models/Product.js';
+<% if (has('coupons')) { %>import { Coupon } from '../models/Coupon.js';<% } %>
+
+export async function createOrder(req, res, next) {
+  try {
+    const { shippingAddress, items: directItems, couponCode } = req.body || {};
+    if (
+      !shippingAddress ||
+      !shippingAddress.fullName ||
+      !shippingAddress.line1 ||
+      !shippingAddress.city ||
+      !shippingAddress.postalCode ||
+      !shippingAddress.country
+    ) {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Complete shipping address is required' },
+      });
+    }
+
+    const sessionHeader = req.headers['x-cart-session'];
+    let sourceItems = Array.isArray(directItems) && directItems.length > 0 ? directItems : null;
+
+    if (!sourceItems) {
+      const userCart = await Cart.findOne({ userId: req.user._id });
+      const guestCart = !userCart && sessionHeader ? await Cart.findOne({ sessionId: String(sessionHeader) }) : null;
+      const activeCart = userCart || guestCart;
+      if (!activeCart || activeCart.items.length === 0) {
+        return res.status(400).json({
+          success: false,
+          error: { code: 'EMPTY_CART', message: 'Your cart is empty' },
+        });
+      }
+      sourceItems = activeCart.items;
+    }
+
+    const orderItems = [];
+    let subtotal = 0;
+
+    for (const entry of sourceItems) {
+      const product = await Product.findById(entry.productId);
+      if (!product) {
+        return res.status(404).json({
+          success: false,
+          error: { code: 'NOT_FOUND', message: 'One or more products no longer exist' },
+        });
+      }
+      const qty = Math.max(1, Number(entry.quantity) || 1);
+      subtotal += product.price * qty;
+      orderItems.push({
+        productId: product._id,
+        name: product.name,
+        price: product.price,
+        quantity: qty,
+        variant: entry.variant || '',
+      });
+    }
+
+    let discountAmount = 0;
+    let appliedCode = '';
+
+    <% if (has('coupons')) { %>
+    if (couponCode) {
+      const coupon = await Coupon.findOne({
+        code: String(couponCode).trim().toUpperCase(),
+        isActive: true,
+      });
+      if (coupon) {
+        const withinLimit = !coupon.usageLimit || coupon.usedCount < coupon.usageLimit;
+        const notExpired = !coupon.expiresAt || new Date(coupon.expiresAt) > new Date();
+        if (withinLimit && notExpired) {
+          if (coupon.discountType === 'percentage') {
+            discountAmount = Number(((subtotal * coupon.value) / 100).toFixed(2));
+          } else {
+            discountAmount = Math.min(subtotal, coupon.value);
+          }
+          appliedCode = coupon.code;
+          coupon.usedCount += 1;
+          await coupon.save();
+        }
+      }
+    }
+    <% } %>
+
+    const totalAmount = Math.max(0, Number((subtotal - discountAmount).toFixed(2)));
+    <% if (options.orders.invoiceSupport) { %>
+    const invoiceNumber = `INV-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
+    <% } %>
+
+    const order = await Order.create({
+      userId: req.user._id,
+      items: orderItems,
+      subtotal: Number(subtotal.toFixed(2)),
+      discountAmount,
+      couponCode: appliedCode,
+      totalAmount,
+      shippingAddress,
+      status: 'pending',
+      paymentStatus: 'pending',
+      <% if (options.orders.invoiceSupport) { %>invoiceNumber,<% } %>
+    });
+
+    await Cart.deleteMany({
+      $or: [
+        { userId: req.user._id },
+        ...(sessionHeader ? [{ sessionId: String(sessionHeader) }] : []),
+      ],
+    });
+
+    return res.status(201).json({
+      success: true,
+      data: { order },
+      message: 'Order created successfully',
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function listMyOrders(req, res, next) {
+  try {
+    const orders = await Order.find({ userId: req.user._id }).sort({ createdAt: -1 }).lean();
+    return res.json({ success: true, data: { orders }, message: 'Orders retrieved' });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function getOrderById(req, res, next) {
+  try {
+    const order = await Order.findById(req.params.id).populate('items.productId').lean();
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'NOT_FOUND', message: 'Order not found' },
+      });
+    }
+    if (order.userId.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        error: { code: 'FORBIDDEN', message: 'Access denied' },
+      });
+    }
+    return res.json({ success: true, data: { order }, message: 'Order loaded' });
+  } catch (err) {
+    return next(err);
+  }
+}
