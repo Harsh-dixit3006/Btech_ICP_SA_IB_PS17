@@ -9,9 +9,24 @@ import { attachFallbackHandlers, createApp } from '../src/app.js';
 import { connectDB, disconnectDB } from '../src/config/db.js';
 import { buildEnvExampleContent, generateStoreProject } from '../src/generator/generate.js';
 import { resolveDependencies } from '../src/generator/resolve.js';
+import { Generation } from '../src/models/Generation.js';
 import { runSeeds } from '../src/seeds/seedData.js';
 
 const execFileAsync = promisify(execFile);
+
+async function extractZipArchive(zipPath, destDir) {
+  if (process.platform === 'win32') {
+    const escapedZip = zipPath.replace(/'/g, "''");
+    const escapedDest = destDir.replace(/'/g, "''");
+    await execFileAsync('powershell', [
+      '-NoProfile',
+      '-Command',
+      `Expand-Archive -LiteralPath '${escapedZip}' -DestinationPath '${escapedDest}' -Force`,
+    ]);
+    return;
+  }
+  await execFileAsync('unzip', ['-q', zipPath, '-d', destDir]);
+}
 
 let server;
 let baseUrl;
@@ -232,7 +247,7 @@ test('Generated .env.example contains dynamic module keys and ZIP extracts valid
     await fs.ensureDir(extractDir);
     const savedZip = path.join(extractDir, 'store.zip');
     await fs.writeFile(savedZip, zipBuffer);
-    await execFileAsync('unzip', ['-q', savedZip, '-d', extractDir]);
+    await extractZipArchive(savedZip, extractDir);
 
     const storeRoot = path.join(extractDir, 'chrono-lab');
     assert.ok(await fs.pathExists(path.join(storeRoot, 'package.json')));
@@ -298,4 +313,251 @@ test('Generated .env.example contains dynamic module keys and ZIP extracts valid
       // clean up
     }
   }
+});
+
+test('Build update, duplicate, resolve-preview, ObjectId validation, and generation history', async () => {
+  const loginRes = await fetch(`${baseUrl}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'alice@example.com', password: 'Password123!' }),
+  });
+  const tokenA = (await loginRes.json()).data.token;
+
+  const bobLogin = await fetch(`${baseUrl}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'bob@example.com', password: 'Password123!' }),
+  });
+  const tokenB = (await bobLogin.json()).data.token;
+
+  // Invalid ObjectId returns 400 INVALID_ID
+  const badIdRes = await fetch(`${baseUrl}/builds/not-a-valid-object-id`, {
+    headers: { Authorization: `Bearer ${tokenA}` },
+  });
+  assert.equal(badIdRes.status, 400);
+  const badIdBody = await badIdRes.json();
+  assert.equal(badIdBody.error.code, 'INVALID_ID');
+
+  // resolve-preview validates and returns resolution + previews
+  const previewRes = await fetch(`${baseUrl}/builds/resolve-preview`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${tokenA}`,
+    },
+    body: JSON.stringify({
+      store: { name: 'Preview Store', currency: 'EUR', theme: '#14B8A6' },
+      modules: ['orders'],
+    }),
+  });
+  assert.equal(previewRes.status, 200);
+  const previewBody = await previewRes.json();
+  assert.deepEqual(previewBody.data.resolution.resolvedModules, [
+    'auth',
+    'products',
+    'cart',
+    'orders',
+  ]);
+  assert.ok(previewBody.data.readmePreview.includes('Preview Store'));
+
+  // Create, patch, duplicate, and resolve a build
+  const createRes = await fetch(`${baseUrl}/builds`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${tokenA}`,
+    },
+    body: JSON.stringify({
+      name: 'Original Build',
+      store: { name: 'Original Store', currency: 'USD', theme: '#6366F1' },
+      modules: ['products'],
+    }),
+  });
+  assert.equal(createRes.status, 201);
+  const buildId = (await createRes.json()).data.build._id;
+
+  const patchRes = await fetch(`${baseUrl}/builds/${buildId}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${tokenA}`,
+    },
+    body: JSON.stringify({
+      name: 'Updated Build',
+      modules: ['search'],
+    }),
+  });
+  assert.equal(patchRes.status, 200);
+  const patchBody = await patchRes.json();
+  assert.equal(patchBody.data.build.name, 'Updated Build');
+
+  const dupRes = await fetch(`${baseUrl}/builds/${buildId}/duplicate`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${tokenA}` },
+  });
+  assert.equal(dupRes.status, 201);
+  assert.equal((await dupRes.json()).data.build.name, 'Updated Build (Copy)');
+
+  // Invalid buildId on POST /generate returns 400 without creating a FAILED generation record
+  const beforeGenCount = await Generation.countDocuments();
+  const badGenRes = await fetch(`${baseUrl}/generate`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${tokenA}`,
+    },
+    body: JSON.stringify({ buildId: 'bad-id' }),
+  });
+  assert.equal(badGenRes.status, 400);
+  assert.equal(await Generation.countDocuments(), beforeGenCount);
+
+  // List paginated generations and verify owner isolation on GET /generations/:id
+  const gensRes = await fetch(`${baseUrl}/generations/mine?page=1&limit=5`, {
+    headers: { Authorization: `Bearer ${tokenA}` },
+  });
+  assert.equal(gensRes.status, 200);
+  const gensBody = await gensRes.json();
+  assert.ok(gensBody.data.generations.length >= 1);
+  assert.equal(gensBody.data.pagination.page, 1);
+
+  const genId = gensBody.data.generations[0]._id;
+  const bobGenRes = await fetch(`${baseUrl}/generations/${genId}`, {
+    headers: { Authorization: `Bearer ${tokenB}` },
+  });
+  assert.equal(bobGenRes.status, 403);
+});
+
+test('Cookie CSRF guard, admin module cycle rejection, and admin user RBAC management', async () => {
+  const bobLogin = await fetch(`${baseUrl}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'bob@example.com', password: 'Password123!' }),
+  });
+  const setCookie = bobLogin.headers.get('set-cookie');
+  assert.ok(setCookie && setCookie.includes('fc_token='));
+  const cookiePair = setCookie.split(';')[0];
+
+  // Cookie-authenticated POST without X-Requested-With is rejected
+  const csrfBlocked = await fetch(`${baseUrl}/builds`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: cookiePair,
+    },
+    body: JSON.stringify({
+      name: 'CSRF Test',
+      store: { name: 'CSRF Store', currency: 'USD', theme: '#6366F1' },
+      modules: ['products'],
+    }),
+  });
+  assert.equal(csrfBlocked.status, 403);
+  assert.equal((await csrfBlocked.json()).error.code, 'CSRF_REQUIRED');
+
+  const adminLogin = await fetch(`${baseUrl}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'admin@forgecart.test',
+      password: 'AdminPassword123!',
+    }),
+  });
+  const adminData = (await adminLogin.json()).data;
+  const adminToken = adminData.token;
+  const adminId = adminData.user.id;
+
+  // Reject creating module with unknown dependency
+  const badDepRes = await fetch(`${baseUrl}/admin/modules`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${adminToken}`,
+    },
+    body: JSON.stringify({
+      key: 'broken_mod',
+      name: 'Broken Module',
+      description: 'Depends on missing module',
+      dependsOn: ['missing_dep'],
+    }),
+  });
+  assert.equal(badDepRes.status, 400);
+
+  // Create two modules and reject introducing a cycle between them
+  const modARes = await fetch(`${baseUrl}/admin/modules`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${adminToken}`,
+    },
+    body: JSON.stringify({
+      key: 'cycle_a',
+      name: 'Cycle A',
+      description: 'Module A for cycle test',
+      dependsOn: [],
+    }),
+  });
+  assert.equal(modARes.status, 201);
+  const modAId = (await modARes.json()).data.module._id;
+
+  const modBRes = await fetch(`${baseUrl}/admin/modules`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${adminToken}`,
+    },
+    body: JSON.stringify({
+      key: 'cycle_b',
+      name: 'Cycle B',
+      description: 'Module B depends on A',
+      dependsOn: ['cycle_a'],
+    }),
+  });
+  assert.equal(modBRes.status, 201);
+
+  const cycleRes = await fetch(`${baseUrl}/admin/modules/${modAId}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${adminToken}`,
+    },
+    body: JSON.stringify({ dependsOn: ['cycle_b'] }),
+  });
+  assert.equal(cycleRes.status, 400);
+  assert.equal((await cycleRes.json()).error.code, 'CIRCULAR_DEPENDENCY');
+
+  // Admin cannot self-deactivate
+  const selfDeactivate = await fetch(`${baseUrl}/admin/users/${adminId}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${adminToken}`,
+    },
+    body: JSON.stringify({ isActive: false }),
+  });
+  assert.equal(selfDeactivate.status, 403);
+
+  // Admin can deactivate Bob and prevent Bob from logging in
+  const usersRes = await fetch(`${baseUrl}/admin/users`, {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  });
+  const usersList = (await usersRes.json()).data.users;
+  const bobUser = usersList.find((u) => u.email === 'bob@example.com');
+  assert.ok(bobUser);
+
+  const disableBob = await fetch(`${baseUrl}/admin/users/${bobUser._id}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${adminToken}`,
+    },
+    body: JSON.stringify({ isActive: false }),
+  });
+  assert.equal(disableBob.status, 200);
+  assert.equal((await disableBob.json()).data.user.isActive, false);
+
+  const bobBlockedLogin = await fetch(`${baseUrl}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'bob@example.com', password: 'Password123!' }),
+  });
+  assert.equal(bobBlockedLogin.status, 403);
 });

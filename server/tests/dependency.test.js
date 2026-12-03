@@ -69,3 +69,38 @@ test('Invalid store configuration is rejected by Zod validator', () => {
   assert.equal(validation.valid, false);
   assert.ok(validation.issues.length > 0);
 });
+
+test('Custom module catalogue propagates to resolved fileTree', () => {
+  const customCatalogue = [
+    {
+      key: 'products',
+      name: 'Products',
+      dependsOn: [],
+      isActive: true,
+      order: 1,
+      templates: ['server/src/models/Product.js', 'server/src/custom/CustomCatalogHook.js'],
+      envKeys: [],
+    },
+  ];
+
+  const result = resolveDependencies(['products'], {}, customCatalogue);
+  assert.ok(result.fileTree.includes('server/src/custom/CustomCatalogHook.js'));
+});
+
+test('Invalid module option values are rejected by Zod validator', () => {
+  const validation = validateStoreConfiguration({
+    store: {
+      name: 'Valid Store',
+      currency: 'USD',
+      theme: '#6366F1',
+      logoUrl: '',
+    },
+    modules: ['cart'],
+    options: {
+      cart: { maxQuantityPerItem: 999 },
+    },
+  });
+
+  assert.equal(validation.valid, false);
+  assert.ok(validation.issues.some((i) => i.path.includes('options.cart.maxQuantityPerItem')));
+});
