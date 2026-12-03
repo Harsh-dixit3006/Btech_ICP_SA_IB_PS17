@@ -3,6 +3,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { getEnv } from './config/env.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { apiLimiter, sanitizeRequest } from './middleware/security.js';
 import adminRoutes from './routes/adminRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import buildRoutes from './routes/buildRoutes.js';
@@ -21,6 +22,7 @@ export function createApp() {
       contentSecurityPolicy: false,
       crossOriginEmbedderPolicy: false,
       frameguard: false,
+      referrerPolicy: { policy: 'no-referrer' },
     })
   );
 
@@ -36,14 +38,18 @@ export function createApp() {
         ) {
           return callback(null, true);
         }
-        return callback(new Error('Origin not allowed by CORS'));
+        const corsErr = new Error('Origin not allowed by CORS');
+        corsErr.statusCode = 403;
+        corsErr.code = 'CORS_FORBIDDEN';
+        return callback(corsErr);
       },
       credentials: true,
     })
   );
 
   app.use(express.json({ limit: '1mb' }));
-  app.use(express.urlencoded({ extended: true }));
+  app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+  app.use('/api/v1', apiLimiter, sanitizeRequest);
 
   app.get('/api/v1/health', (_req, res) => {
     return sendSuccess(res, { status: 'ok' }, 'ForgeCart API is running');

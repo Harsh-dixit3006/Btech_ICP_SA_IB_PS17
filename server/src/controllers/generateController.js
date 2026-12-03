@@ -117,6 +117,8 @@ export async function downloadGeneratedZip(req, res, next) {
 
     res.setHeader('Content-Type', 'application/zip');
     res.setHeader('Content-Disposition', `attachment; filename="${record.fileName}"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'no-store');
 
     const stream = fs.createReadStream(record.zipPath);
     stream.on('error', (err) => next(err));
