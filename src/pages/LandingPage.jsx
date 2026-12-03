@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   ArrowRight,
+  ArrowUpRight,
   Check,
   ChevronRight,
   Code2,
@@ -22,6 +23,8 @@ import {
 import { api } from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import heroArtwork from '../assets/images/hero_store_architecture_1796295361534.jpg';
+import headphonesImage from '../assets/images/example_store_audio_1796295363619.jpg';
+import watchImage from '../assets/images/example_store_watch_1796295362755.jpg';
 
 const ICON_MAP = {
   ShieldCheck,
@@ -139,7 +142,7 @@ export default function LandingPage() {
       </section>
 
       {/* Module Catalogue Showcase */}
-      <section className="max-w-7xl mx-auto px-6 space-y-8">
+      <section id="modules" className="max-w-7xl mx-auto px-6 space-y-8 scroll-mt-24">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-2">
             <h2 className="text-2xl lg:text-3xl font-bold text-[#E5E9F5]">
@@ -194,62 +197,33 @@ export default function LandingPage() {
       </section>
 
       {/* Example Generated Storefront */}
-      <section className="max-w-7xl mx-auto px-6">
-        <div className="rounded-xl border border-[#27304A] bg-[#151B2E] p-8 lg:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-5 space-y-4">
-            <p className="text-xs font-mono text-[#14B8A6]">Generated Output Specimen</p>
-            <h2 className="text-2xl font-bold text-[#E5E9F5]">
-              Example Store: Nordic Hardware
-            </h2>
-            <p className="text-sm text-[#8A93AD] leading-relaxed">
-              Generated with <span className="font-mono text-[#E5E9F5]">auth</span>,{' '}
-              <span className="font-mono text-[#E5E9F5]">products</span>,{' '}
-              <span className="font-mono text-[#E5E9F5]">cart</span>,{' '}
-              <span className="font-mono text-[#E5E9F5]">orders</span>, and{' '}
-              <span className="font-mono text-[#E5E9F5]">payments</span>. Supports catalog
-              browsing, persistent carts, order creation, and simulated checkout verification.
-            </p>
-            <div className="rounded-lg border border-[#27304A] bg-[#0B1020] p-4 font-mono text-xs text-[#8A93AD] space-y-1">
-              <p className="text-[#E5E9F5]">$ npm run install:all</p>
-              <p className="text-[#E5E9F5]">$ npm run seed</p>
-              <p className="text-[#14B8A6]">$ npm run dev</p>
-            </div>
+      <section className="sample-section max-w-7xl mx-auto px-6">
+        <div className="sample-layout">
+          <div className="sample-copy">
+            <p className="sample-eyebrow">A STORE, MADE YOURS</p>
+            <h2>From building blocks to a storefront that feels like you.</h2>
+            <p>Here’s a sample generated storefront using the products shown. Your finished project includes the pieces behind the shop, too: catalog, cart, orders, and checkout.</p>
+            <div className="sample-module-list"><span>AUTH</span><span>PRODUCTS</span><span>CART</span><span>ORDERS</span><span>PAYMENTS</span></div>
+            <div className="sample-command"><span><i /> YOUR PROJECT, READY TO RUN</span><code>npm run dev <ArrowUpRight /></code></div>
           </div>
-
-          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="rounded-lg border border-[#27304A] bg-[#0B1020] overflow-hidden">
-              <img
-                src="/src/assets/images/example_store_audio_1796295363619.jpg"
-                alt="Studio Wireless Headphones in generated store catalog"
-                className="w-full aspect-[4/3] object-cover"
-                referrerPolicy="no-referrer"
-              />
-              <div className="p-4 flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-[#E5E9F5]">Studio Headphones</p>
-                  <p className="text-xs text-[#8A93AD]">Audio · In Stock</p>
-                </div>
-                <span className="font-mono text-sm font-semibold text-[#E5E9F5]">$249.00</span>
+          <div className="store-preview" aria-label="Sample Nordic Hardware storefront preview">
+            <div className="store-browser-bar"><div><i /><i /><i /></div><span>nordic-hardware.local</span><span>STORE PREVIEW</span></div>
+            <div className="storefront">
+              <div className="store-nav"><span className="store-brand-mark">N<span>.</span></span><strong>NORDIC <em>HARDWARE</em></strong><div className="store-nav-links"><span>Shop</span><span>Our story</span></div><span className="store-bag">BAG <b>02</b></span></div>
+              <div className="store-hero"><span>OBJECTS FOR EVERY DAY</span><h3>Good things,<br />made to last.</h3><p>Considered essentials for a life well lived.</p><span className="store-shop-link">EXPLORE THE COLLECTION <ArrowRight /></span></div>
+              <div className="store-products-heading"><span>THE COLLECTION</span><span>01 — 02</span></div>
+              <div className="store-product-grid">
+                <article className="store-product"><div className="store-product-image"><img src={headphonesImage} alt="Studio wireless headphones in the sample storefront" /><span>BESTSELLER</span></div><div className="store-product-info"><div><strong>Studio Headphones</strong><span>Audio · Sandstone</span></div><strong>$249</strong></div></article>
+                <article className="store-product"><div className="store-product-image"><img src={watchImage} alt="Titanium field watch in the sample storefront" /><span>NEW ARRIVAL</span></div><div className="store-product-info"><div><strong>Titanium Field Watch</strong><span>Watches · Brushed steel</span></div><strong>$389</strong></div></article>
               </div>
             </div>
-
-            <div className="rounded-lg border border-[#27304A] bg-[#0B1020] overflow-hidden">
-              <img
-                src="/src/assets/images/example_store_watch_1796295362755.jpg"
-                alt="Titanium Field Watch in generated store catalog"
-                className="w-full aspect-[4/3] object-cover"
-                referrerPolicy="no-referrer"
-              />
-              <div className="p-4 flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-[#E5E9F5]">Titanium Field Watch</p>
-                  <p className="text-xs text-[#8A93AD]">Watches · In Stock</p>
-                </div>
-                <span className="font-mono text-sm font-semibold text-[#E5E9F5]">$389.00</span>
-              </div>
-            </div>
+            <div className="store-preview-caption"><span><i /> SAMPLE GENERATED STOREFRONT</span><span>Built with your selected modules</span></div>
           </div>
         </div>
+      </section>
+
+      <section className="closing-cta max-w-7xl mx-auto px-6">
+        <div className="closing-cta-inner"><span className="closing-cta-glow" aria-hidden="true" /><div className="closing-cta-copy"><p>YOUR STORE STARTS HERE</p><h2>Ready to make it yours?</h2><span>Choose your storefront, pick your modules, and bring your codebase home.</span></div><div className="closing-cta-actions"><Link to={user ? '/build' : '/signup'} className="closing-cta-primary">Start building <ArrowRight /></Link><a href="#modules" className="closing-cta-secondary">Explore features <ChevronRight /></a></div></div>
       </section>
     </div>
   );
