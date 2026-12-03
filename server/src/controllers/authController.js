@@ -42,6 +42,7 @@ export async function register(req, res, next) {
       passwordHash,
       role: 'USER',
       isActive: true,
+      lastLoginAt: new Date(),
     });
 
     const token = signToken(user);
@@ -61,7 +62,7 @@ export async function register(req, res, next) {
 export async function login(req, res, next) {
   try {
     const { email, password } = req.validatedBody;
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email }).select('+passwordHash');
     if (!user) {
       return sendError(res, 'INVALID_CREDENTIALS', 'Invalid email or password', 401);
     }
@@ -74,6 +75,9 @@ export async function login(req, res, next) {
     if (!valid) {
       return sendError(res, 'INVALID_CREDENTIALS', 'Invalid email or password', 401);
     }
+
+    user.lastLoginAt = new Date();
+    await user.save();
 
     const token = signToken(user);
     setAuthCookie(req, res, token);
@@ -106,8 +110,10 @@ export async function adminBootstrapStatus(_req, res, next) {
   }
 }
 
+let bootstrapQueue = Promise.resolve();
+
 export async function bootstrapAdmin(req, res, next) {
-  try {
+  const runBootstrap = async () => {
     const { adminEmail } = getEnv();
     if (adminEmail) {
       return sendError(
@@ -141,6 +147,7 @@ export async function bootstrapAdmin(req, res, next) {
       passwordHash,
       role: 'ADMIN',
       isActive: true,
+      lastLoginAt: new Date(),
     });
 
     const token = signToken(admin);
@@ -152,6 +159,12 @@ export async function bootstrapAdmin(req, res, next) {
       'Administrator account initialized',
       201
     );
+  };
+
+  try {
+    const current = bootstrapQueue.then(runBootstrap, runBootstrap);
+    bootstrapQueue = current.catch(() => {});
+    return await current;
   } catch (err) {
     return next(err);
   }

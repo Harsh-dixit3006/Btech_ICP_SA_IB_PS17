@@ -16,48 +16,80 @@ function parseCookieHeader(cookieHeader = '') {
   return cookies;
 }
 
-export function extractToken(req) {
+const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+function extractTokenWithSource(req) {
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {
-    return authHeader.slice(7).trim();
+    const token = authHeader.slice(7).trim();
+    if (token) return { token, source: 'bearer' };
   }
   const cookies = parseCookieHeader(req.headers.cookie);
   if (cookies.fc_token) {
-    return cookies.fc_token;
+    return { token: cookies.fc_token, source: 'cookie' };
   }
-  return null;
+  return { token: null, source: null };
+}
+
+export function extractToken(req) {
+  return extractTokenWithSource(req).token;
 }
 
 export async function protect(req, res, next) {
   try {
-    const token = extractToken(req);
+    const { token, source } = extractTokenWithSource(req);
     if (!token) {
       return sendError(res, 'UNAUTHORIZED', 'Authentication required', 401);
     }
 
+    if (source === 'cookie' && STATE_CHANGING_METHODS.has(req.method)) {
+      const requestedWith = req.headers['x-requested-with'];
+      if (!requestedWith) {
+        return sendError(
+          res,
+          'CSRF_REQUIRED',
+          'Missing X-Requested-With header for cookie-authenticated request',
+          403
+        );
+      }
+    }
+
     const { jwtSecret } = getEnv();
     const decoded = jwt.verify(token, jwtSecret);
-    const user = await User.findById(decoded.sub).select('-passwordHash');
+    if (!decoded?.sub) {
+      return sendError(res, 'UNAUTHORIZED', 'Invalid authentication token payload', 401);
+    }
+
+    const user = await User.findById(decoded.sub);
     if (!user || !user.isActive) {
       return sendError(res, 'UNAUTHORIZED', 'Account is inactive or not found', 401);
     }
 
     req.user = user;
+    req.authSource = source;
     return next();
   } catch {
     return sendError(res, 'UNAUTHORIZED', 'Invalid or expired authentication token', 401);
   }
 }
 
-export function requireAdmin(req, res, next) {
-  if (!req.user) {
-    return sendError(res, 'UNAUTHORIZED', 'Authentication required', 401);
-  }
-  if (req.user.role !== 'ADMIN') {
-    return sendError(res, 'FORBIDDEN', 'Administrator privileges required', 403);
-  }
-  return next();
+export function requireRoles(...allowedRoles) {
+  return (req, res, next) => {
+    if (!req.user) {
+      return sendError(res, 'UNAUTHORIZED', 'Authentication required', 401);
+    }
+    if (!allowedRoles.includes(req.user.role)) {
+      const message =
+        allowedRoles.length === 1 && allowedRoles[0] === 'ADMIN'
+          ? 'Administrator privileges required'
+          : 'Insufficient permissions for this resource';
+      return sendError(res, 'FORBIDDEN', message, 403);
+    }
+    return next();
+  };
 }
+
+export const requireAdmin = requireRoles('ADMIN');
 
 export function setAuthCookie(req, res, token) {
   const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
