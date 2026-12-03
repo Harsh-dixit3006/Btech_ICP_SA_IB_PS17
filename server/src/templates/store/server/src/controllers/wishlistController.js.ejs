@@ -1,0 +1,55 @@
+import { Wishlist } from '../models/Wishlist.js';
+
+export async function getWishlist(req, res, next) {
+  try {
+    const doc = await Wishlist.findOne({ userId: req.user._id }).populate('products').lean();
+    return res.json({
+      success: true,
+      data: { products: doc?.products || [] },
+      message: 'Wishlist retrieved',
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function toggleWishlistItem(req, res, next) {
+  try {
+    const { productId } = req.body || {};
+    if (!productId) {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'productId is required' },
+      });
+    }
+
+    let doc = await Wishlist.findOne({ userId: req.user._id });
+    if (!doc) {
+      doc = new Wishlist({ userId: req.user._id, products: [] });
+    }
+
+    const exists = doc.products.some((p) => p.toString() === String(productId));
+    if (exists) {
+      doc.products = doc.products.filter((p) => p.toString() !== String(productId));
+    } else {
+      if (doc.products.length >= <%= options.wishlist.maxWishlistItems %>) {
+        return res.status(400).json({
+          success: false,
+          error: { code: 'WISHLIST_FULL', message: 'Wishlist limit reached' },
+        });
+      }
+      doc.products.push(productId);
+    }
+
+    await doc.save();
+    await doc.populate('products');
+
+    return res.json({
+      success: true,
+      data: { products: doc.products, added: !exists },
+      message: exists ? 'Removed from wishlist' : 'Saved to wishlist',
+    });
+  } catch (err) {
+    return next(err);
+  }
+}

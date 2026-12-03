@@ -1,0 +1,60 @@
+import { X } from 'lucide-react';
+import { formatMoney, STORE_CONFIG } from '../services/api.js';
+
+export default function InvoiceModal({ order, onClose }) {
+  return (
+    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+      <div className="max-w-lg w-full rounded-xl border border-slate-700 bg-slate-900 p-6 space-y-5">
+        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div>
+            <h2 className="text-lg font-bold text-white">{STORE_CONFIG.name} Invoice</h2>
+            <p className="text-xs font-mono text-slate-400">
+              {order.invoiceNumber || order._id}
+            </p>
+          </div>
+          <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-white">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="text-xs text-slate-300 space-y-1">
+          <p className="font-semibold text-white">Ship To:</p>
+          <p>{order.shippingAddress?.fullName}</p>
+          <p>
+            {order.shippingAddress?.line1}, {order.shippingAddress?.city}{' '}
+            {order.shippingAddress?.postalCode}
+          </p>
+          <p>{order.shippingAddress?.country}</p>
+        </div>
+
+        <div className="border-t border-b border-slate-800 py-3 space-y-2 text-sm">
+          {order.items.map((item, idx) => (
+            <div key={idx} className="flex justify-between text-slate-200">
+              <span>
+                {item.name} × {item.quantity}
+              </span>
+              <span className="font-mono">{formatMoney(item.price * item.quantity)}</span>
+            </div>
+          ))}
+        </div>
+
+        <div className="space-y-1 text-sm">
+          <div className="flex justify-between text-slate-400">
+            <span>Subtotal</span>
+            <span className="font-mono">{formatMoney(order.subtotal)}</span>
+          </div>
+          {order.discountAmount > 0 && (
+            <div className="flex justify-between text-teal-400">
+              <span>Discount ({order.couponCode})</span>
+              <span className="font-mono">-{formatMoney(order.discountAmount)}</span>
+            </div>
+          )}
+          <div className="flex justify-between font-bold text-white pt-1">
+            <span>Total</span>
+            <span className="font-mono">{formatMoney(order.totalAmount)}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,69 @@
+import mongoose from 'mongoose';
+
+const orderItemSchema = new mongoose.Schema(
+  {
+    productId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Product',
+      required: true,
+    },
+    name: { type: String, required: true },
+    price: { type: Number, required: true },
+    quantity: { type: Number, required: true, min: 1 },
+    variant: { type: String, default: '' },
+  },
+  { _id: false }
+);
+
+const orderSchema = new mongoose.Schema(
+  {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+      index: true,
+    },
+    items: {
+      type: [orderItemSchema],
+      required: true,
+    },
+    subtotal: { type: Number, required: true },
+    discountAmount: { type: Number, default: 0 },
+    couponCode: { type: String, default: '' },
+    totalAmount: { type: Number, required: true },
+    shippingAddress: {
+      fullName: { type: String, required: true },
+      line1: { type: String, required: true },
+      city: { type: String, required: true },
+      postalCode: { type: String, required: true },
+      country: { type: String, required: true },
+    },
+    status: {
+      type: String,
+      enum: <%- JSON.stringify(options.orders.orderStatuses) %>,
+      default: 'pending',
+    },
+    paymentStatus: {
+      type: String,
+      enum: ['pending', 'paid', 'failed'],
+      default: 'pending',
+    },
+    paymentProvider: {
+      type: String,
+      default: 'none',
+    },
+    paymentReference: {
+      type: String,
+      default: '',
+    },
+    <% if (options.orders.invoiceSupport) { %>
+    invoiceNumber: {
+      type: String,
+      default: '',
+    },
+    <% } %>
+  },
+  { timestamps: true }
+);
+
+export const Order = mongoose.models.Order || mongoose.model('Order', orderSchema);

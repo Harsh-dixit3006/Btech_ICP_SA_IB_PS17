@@ -1,0 +1,192 @@
+<% if (has('auth')) { %>import jwt from 'jsonwebtoken';<% } %>
+import { Cart } from '../models/Cart.js';
+import { Product } from '../models/Product.js';
+
+function getCartOwnerFilter(req) {
+  <% if (has('auth')) { %>
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    try {
+      const secret = process.env.JWT_SECRET || 'dev_local_secret_change_in_production';
+      const decoded = jwt.verify(authHeader.slice(7).trim(), secret);
+      if (decoded?.sub) {
+        return { userId: decoded.sub };
+      }
+    } catch {
+      // Fallback to guest session if enabled
+    }
+  }
+  <% } %>
+  const sessionId = req.headers['x-cart-session'];
+  <% if (options.cart.guestCartEnabled) { %>
+  if (sessionId) {
+    return { sessionId: String(sessionId) };
+  }
+  <% } %>
+  return null;
+}
+
+async function formatCartResponse(cart) {
+  if (!cart) {
+    return { items: [], subtotal: 0, itemCount: 0 };
+  }
+  await cart.populate('items.productId');
+  const validItems = cart.items.filter((item) => item.productId);
+  let subtotal = 0;
+  let itemCount = 0;
+
+  const formattedItems = validItems.map((item) => {
+    const lineTotal = item.productId.price * item.quantity;
+    subtotal += lineTotal;
+    itemCount += item.quantity;
+    return {
+      productId: item.productId._id,
+      name: item.productId.name,
+      price: item.productId.price,
+      image: item.productId.images?.[0] || '',
+      variant: item.variant || '',
+      quantity: item.quantity,
+      lineTotal,
+    };
+  });
+
+  return {
+    id: cart._id,
+    items: formattedItems,
+    subtotal: Number(subtotal.toFixed(2)),
+    itemCount,
+  };
+}
+
+export async function getCart(req, res, next) {
+  try {
+    const filter = getCartOwnerFilter(req);
+    if (!filter) {
+      return res.json({
+        success: true,
+        data: { items: [], subtotal: 0, itemCount: 0 },
+        message: 'Cart loaded',
+      });
+    }
+    const cart = await Cart.findOne(filter);
+    const formatted = await formatCartResponse(cart);
+    return res.json({ success: true, data: formatted, message: 'Cart loaded' });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function addToCart(req, res, next) {
+  try {
+    const filter = getCartOwnerFilter(req);
+    if (!filter) {
+      return res.status(401).json({
+        success: false,
+        error: { code: 'UNAUTHORIZED', message: 'Sign in or provide a cart session header' },
+      });
+    }
+
+    const { productId, quantity = 1, variant = '' } = req.body || {};
+    const product = await Product.findById(productId);
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'NOT_FOUND', message: 'Product not found' },
+      });
+    }
+
+    let cart = await Cart.findOne(filter);
+    if (!cart) {
+      cart = new Cart({ ...filter, items: [] });
+    }
+
+    const qty = Math.min(Math.max(1, Number(quantity) || 1), <%= options.cart.maxQuantityPerItem %>);
+    const existingIndex = cart.items.findIndex(
+      (i) => i.productId.toString() === String(productId) && (i.variant || '') === String(variant)
+    );
+
+    if (existingIndex >= 0) {
+      cart.items[existingIndex].quantity = Math.min(
+        cart.items[existingIndex].quantity + qty,
+        <%= options.cart.maxQuantityPerItem %>
+      );
+    } else {
+      cart.items.push({ productId, quantity: qty, variant: String(variant) });
+    }
+
+    await cart.save();
+    const formatted = await formatCartResponse(cart);
+    return res.json({ success: true, data: formatted, message: 'Item added to cart' });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function updateCartItem(req, res, next) {
+  try {
+    const filter = getCartOwnerFilter(req);
+    if (!filter) {
+      return res.status(401).json({
+        success: false,
+        error: { code: 'UNAUTHORIZED', message: 'Cart session required' },
+      });
+    }
+
+    const { productId, quantity, variant = '' } = req.body || {};
+    const cart = await Cart.findOne(filter);
+    if (!cart) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'NOT_FOUND', message: 'Cart not found' },
+      });
+    }
+
+    const qty = Number(quantity);
+    if (qty <= 0) {
+      cart.items = cart.items.filter(
+        (i) => !(i.productId.toString() === String(productId) && (i.variant || '') === String(variant))
+      );
+    } else {
+      const target = cart.items.find(
+        (i) => i.productId.toString() === String(productId) && (i.variant || '') === String(variant)
+      );
+      if (target) {
+        target.quantity = Math.min(qty, <%= options.cart.maxQuantityPerItem %>);
+      }
+    }
+
+    await cart.save();
+    const formatted = await formatCartResponse(cart);
+    return res.json({ success: true, data: formatted, message: 'Cart updated' });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function removeCartItem(req, res, next) {
+  try {
+    const filter = getCartOwnerFilter(req);
+    if (!filter) {
+      return res.status(401).json({
+        success: false,
+        error: { code: 'UNAUTHORIZED', message: 'Cart session required' },
+      });
+    }
+
+    const cart = await Cart.findOne(filter);
+    if (!cart) {
+      return res.json({
+        success: true,
+        data: { items: [], subtotal: 0, itemCount: 0 },
+        message: 'Cart cleared',
+      });
+    }
+
+    cart.items = cart.items.filter((i) => i.productId.toString() !== req.params.productId);
+    await cart.save();
+    const formatted = await formatCartResponse(cart);
+    return res.json({ success: true, data: formatted, message: 'Item removed from cart' });
+  } catch (err) {
+    return next(err);
+  }
+}

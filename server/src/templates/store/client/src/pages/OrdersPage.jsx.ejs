@@ -1,0 +1,83 @@
+import { useEffect, useState } from 'react';
+import { api, formatMoney } from '../services/api.js';
+<% if (options.orders.invoiceSupport) { %>import InvoiceModal from '../components/InvoiceModal.jsx';<% } %>
+
+export default function OrdersPage() {
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  <% if (options.orders.invoiceSupport) { %>const [selectedInvoice, setSelectedInvoice] = useState(null);<% } %>
+
+  useEffect(() => {
+    api
+      .get('/orders/mine')
+      .then((res) => setOrders(res.data?.data?.orders || []))
+      .catch(() => setOrders([]))
+      .finally(() => setLoading(false));
+  }, []);
+
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold text-white">Order History</h1>
+
+      {loading ? (
+        <div className="h-40 rounded-xl border border-slate-800 bg-slate-900 animate-pulse" />
+      ) : orders.length === 0 ? (
+        <div className="rounded-xl border border-slate-800 bg-slate-900 p-8 text-center text-slate-400">
+          You have not placed any orders yet.
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {orders.map((order) => (
+            <div
+              key={order._id}
+              className="rounded-xl border border-slate-800 bg-slate-900 p-6 space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-3">
+                <div>
+                  <p className="font-mono text-xs text-slate-400">Order #{order._id}</p>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    {new Date(order.createdAt).toLocaleString()}
+                  </p>
+                </div>
+                <div className="flex items-center gap-4 text-xs">
+                  <span className="uppercase font-medium text-teal-400">Status: {order.status}</span>
+                  <span className="uppercase font-medium text-slate-300">
+                    Payment: {order.paymentStatus}
+                  </span>
+                  <span className="font-mono text-base font-semibold text-white">
+                    {formatMoney(order.totalAmount)}
+                  </span>
+                  <% if (options.orders.invoiceSupport) { %>
+                  <button
+                    onClick={() => setSelectedInvoice(order)}
+                    className="px-3 py-1.5 rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800"
+                  >
+                    Invoice
+                  </button>
+                  <% } %>
+                </div>
+              </div>
+
+              <div className="space-y-2 text-sm">
+                {order.items.map((item, idx) => (
+                  <div key={idx} className="flex justify-between text-slate-300">
+                    <span>
+                      {item.name} × {item.quantity} {item.variant ? `(${item.variant})` : ''}
+                    </span>
+                    <span className="font-mono">{formatMoney(item.price * item.quantity)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <% if (options.orders.invoiceSupport) { %>
+      {selectedInvoice && (
+        <InvoiceModal order={selectedInvoice} onClose={() => setSelectedInvoice(null)} />
+      )}
+      <% } %>
+    </div>
+  );
+}

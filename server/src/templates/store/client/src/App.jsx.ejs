@@ -1,0 +1,22 @@
+import { Route, Routes } from 'react-router-dom';
+import Footer from './components/Footer.jsx';
+import Navbar from './components/Navbar.jsx';
+import HomePage from './pages/HomePage.jsx';
+// @MODULE_IMPORTS
+
+export default function App() {
+  return (
+    {/* @MODULE_PROVIDERS_OPEN */}
+      <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100">
+        <Navbar />
+        <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-8">
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            {/* @MODULE_ROUTES */}
+          </Routes>
+        </main>
+        <Footer />
+      </div>
+    {/* @MODULE_PROVIDERS_CLOSE */}
+  );
+}

@@ -1,0 +1,102 @@
+import crypto from 'crypto';
+import { Order } from '../models/Order.js';
+
+export async function createCheckoutIntent(req, res, next) {
+  try {
+    const { orderId } = req.body || {};
+    const order = await Order.findById(orderId);
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'NOT_FOUND', message: 'Order not found' },
+      });
+    }
+
+    if (order.userId.toString() !== req.user._id.toString()) {
+      return res.status(403).json({
+        success: false,
+        error: { code: 'FORBIDDEN', message: 'Cannot pay for another user order' },
+      });
+    }
+
+    const configuredMode = process.env.PAYMENT_MODE || '<%= options.payments.provider %>';
+    const hasStripeKey = Boolean(process.env.STRIPE_SECRET_KEY && !process.env.STRIPE_SECRET_KEY.includes('replace_me'));
+    const hasRazorpayKey = Boolean(process.env.RAZORPAY_KEY_ID && !process.env.RAZORPAY_KEY_ID.includes('replace_me'));
+
+    const isMockMode =
+      configuredMode === 'mock' ||
+      (configuredMode === 'stripe_test' && !hasStripeKey) ||
+      (configuredMode === 'razorpay_test' && !hasRazorpayKey);
+
+    const intentId = `test_intent_${crypto.randomBytes(8).toString('hex')}`;
+
+    return res.json({
+      success: true,
+      data: {
+        intentId,
+        orderId: order._id,
+        amount: order.totalAmount,
+        currency: '<%= store.currency %>',
+        mode: isMockMode ? 'mock' : configuredMode,
+        isSimulated: true,
+        notice: isMockMode
+          ? 'MOCK PAYMENT MODE: No real payment gateway transaction or financial charge will occur.'
+          : `TEST SANDBOX MODE (${configuredMode}): Simulated test verification flow.`,
+      },
+      message: 'Test payment intent initialized',
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function verifyTestPayment(req, res, next) {
+  try {
+    const { orderId, intentId, simulateFailure = false } = req.body || {};
+    const order = await Order.findById(orderId);
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'NOT_FOUND', message: 'Order not found' },
+      });
+    }
+
+    if (order.userId.toString() !== req.user._id.toString()) {
+      return res.status(403).json({
+        success: false,
+        error: { code: 'FORBIDDEN', message: 'Access denied' },
+      });
+    }
+
+    if (simulateFailure) {
+      order.paymentStatus = 'failed';
+      await order.save();
+      return res.status(402).json({
+        success: false,
+        error: {
+          code: 'TEST_PAYMENT_FAILED',
+          message: 'Simulated test payment declined (Mock Mode)',
+        },
+      });
+    }
+
+    const configuredMode = process.env.PAYMENT_MODE || '<%= options.payments.provider %>';
+    order.paymentStatus = 'paid';
+    order.status = 'paid';
+    order.paymentProvider = `${configuredMode}_test_simulation`;
+    order.paymentReference = intentId || `mock_ref_${Date.now()}`;
+    await order.save();
+
+    return res.json({
+      success: true,
+      data: {
+        order,
+        isSimulated: true,
+        notice: 'Test/Mock payment confirmed. No real charge was processed.',
+      },
+      message: 'Test payment verified and order marked as paid',
+    });
+  } catch (err) {
+    return next(err);
+  }
+}

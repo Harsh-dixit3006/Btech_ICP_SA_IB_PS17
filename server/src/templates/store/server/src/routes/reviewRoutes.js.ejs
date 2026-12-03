@@ -1,0 +1,15 @@
+import { Router } from 'express';
+import {
+  approveReview,
+  createReview,
+  listProductReviews,
+} from '../controllers/reviewController.js';
+import { protect, requireAdmin } from '../middleware/auth.js';
+
+const router = Router();
+
+router.get('/product/:productId', listProductReviews);
+router.post('/', protect, createReview);
+router.patch('/:id/approve', protect, requireAdmin, approveReview);
+
+export default router;

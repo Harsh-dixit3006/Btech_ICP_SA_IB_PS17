@@ -1,0 +1,17 @@
+import { Router } from 'express';
+import {
+  getDashboardOverview,
+  <% if (has('orders')) { %>updateOrderStatus,<% } %>
+} from '../controllers/adminController.js';
+import { protect, requireAdmin } from '../middleware/auth.js';
+
+const router = Router();
+
+router.use(protect, requireAdmin);
+
+router.get('/overview', getDashboardOverview);
+<% if (has('orders')) { %>
+router.patch('/orders/:id/status', updateOrderStatus);
+<% } %>
+
+export default router;

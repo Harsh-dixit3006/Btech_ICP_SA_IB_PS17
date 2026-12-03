@@ -1,0 +1,96 @@
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import { User } from '../models/User.js';
+
+function signToken(user) {
+  const secret = process.env.JWT_SECRET || 'dev_local_secret_change_in_production';
+  const expiresIn = process.env.JWT_EXPIRES_IN || '7d';
+  return jwt.sign({ sub: user._id.toString(), role: user.role }, secret, { expiresIn });
+}
+
+export async function register(req, res, next) {
+  try {
+    const { name, email, password } = req.body || {};
+    if (!name || !email || !password || password.length < 6) {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Name, email, and password (min 6 chars) are required' },
+      });
+    }
+
+    const existing = await User.findOne({ email: String(email).toLowerCase().trim() });
+    if (existing) {
+      return res.status(409).json({
+        success: false,
+        error: { code: 'EMAIL_EXISTS', message: 'Email already registered' },
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const user = await User.create({
+      name: String(name).trim(),
+      email: String(email).toLowerCase().trim(),
+      passwordHash,
+      role: 'customer',
+    });
+
+    const token = signToken(user);
+    return res.status(201).json({
+      success: true,
+      data: {
+        token,
+        user: { id: user._id, name: user.name, email: user.email, role: user.role },
+      },
+      message: 'Account registered',
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function login(req, res, next) {
+  try {
+    const { email, password } = req.body || {};
+    if (!email || !password) {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Email and password are required' },
+      });
+    }
+
+    const user = await User.findOne({ email: String(email).toLowerCase().trim() });
+    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+      return res.status(401).json({
+        success: false,
+        error: { code: 'INVALID_CREDENTIALS', message: 'Invalid email or password' },
+      });
+    }
+
+    const token = signToken(user);
+    return res.json({
+      success: true,
+      data: {
+        token,
+        user: { id: user._id, name: user.name, email: user.email, role: user.role },
+      },
+      message: 'Signed in',
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function getProfile(req, res) {
+  return res.json({
+    success: true,
+    data: {
+      user: {
+        id: req.user._id,
+        name: req.user.name,
+        email: req.user.email,
+        role: req.user.role,
+      },
+    },
+    message: 'Profile loaded',
+  });
+}

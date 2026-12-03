@@ -1,0 +1,223 @@
+import { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { Heart, ShoppingCart, Star } from 'lucide-react';
+import { api, formatMoney, STORE_CONFIG } from '../services/api.js';
+<% if (has('auth')) { %>import { useAuth } from '../context/AuthContext.jsx';<% } %>
+<% if (has('cart')) { %>import { useCart } from '../context/CartContext.jsx';<% } %>
+
+export default function ProductDetailPage() {
+  const { id } = useParams();
+  const [product, setProduct] = useState(null);
+  const [selectedVariant, setSelectedVariant] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [feedback, setFeedback] = useState('');
+  <% if (has('auth')) { %>const { user } = useAuth();<% } %>
+  <% if (has('cart')) { %>const { addItem } = useCart();<% } %>
+  <% if (has('reviews')) { %>
+  const [reviews, setReviews] = useState([]);
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState('');
+  <% } %>
+
+  useEffect(() => {
+    setLoading(true);
+    api
+      .get(`/products/${id}`)
+      .then((res) => {
+        const prod = res.data?.data?.product;
+        setProduct(prod);
+        if (prod?.variants?.length) {
+          setSelectedVariant(prod.variants[0].label);
+        }
+      })
+      .finally(() => setLoading(false));
+
+    <% if (has('reviews')) { %>
+    api
+      .get(`/reviews/product/${id}`)
+      .then((res) => setReviews(res.data?.data?.reviews || []))
+      .catch(() => {});
+    <% } %>
+  }, [id]);
+
+  <% if (has('wishlist')) { %>
+  async function handleWishlistToggle() {
+    try {
+      const res = await api.post('/wishlist/toggle', { productId: id });
+      setFeedback(res.data?.message || 'Wishlist updated');
+    } catch (err) {
+      setFeedback(err.response?.data?.error?.message || 'Sign in to use wishlist');
+    }
+  }
+  <% } %>
+
+  <% if (has('reviews')) { %>
+  async function handleSubmitReview(e) {
+    e.preventDefault();
+    try {
+      const res = await api.post('/reviews', { productId: id, rating, comment });
+      setComment('');
+      setFeedback(res.data?.message || 'Review submitted');
+      const refreshed = await api.get(`/reviews/product/${id}`);
+      setReviews(refreshed.data?.data?.reviews || []);
+    } catch (err) {
+      setFeedback(err.response?.data?.error?.message || 'Could not submit review');
+    }
+  }
+  <% } %>
+
+  if (loading) {
+    return <div className="h-80 rounded-xl border border-slate-800 bg-slate-900 animate-pulse" />;
+  }
+
+  if (!product) {
+    return (
+      <div className="rounded-xl border border-slate-800 bg-slate-900 p-8 text-center text-slate-400">
+        Product not found.
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-10">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 rounded-xl border border-slate-800 bg-slate-900 p-6 sm:p-8">
+        <div className="aspect-[4/3] rounded-lg bg-slate-800 overflow-hidden">
+          {product.images?.[0] ? (
+            <img
+              src={product.images[0]}
+              alt={product.name}
+              className="w-full h-full object-cover"
+              referrerPolicy="no-referrer"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center text-slate-500">
+              {product.name}
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-5">
+          <div>
+            <p className="text-xs uppercase tracking-wider text-slate-400">
+              {product.category || 'Product'} · In stock: {product.stock}
+            </p>
+            <h1 className="text-3xl font-bold text-white mt-1">{product.name}</h1>
+            <p className="text-2xl font-mono font-semibold text-white mt-3">
+              {formatMoney(product.price)}
+            </p>
+          </div>
+
+          <p className="text-slate-300 text-sm leading-relaxed">{product.description}</p>
+
+          <% if (options.products.variantsEnabled) { %>
+          {product.variants?.length > 0 && (
+            <div className="space-y-2">
+              <label className="block text-xs uppercase tracking-wider text-slate-400">Variant</label>
+              <div className="flex flex-wrap gap-2">
+                {product.variants.map((v) => (
+                  <button
+                    key={v.label}
+                    type="button"
+                    onClick={() => setSelectedVariant(v.label)}
+                    className={`px-3 py-1.5 rounded-lg border text-xs ${
+                      selectedVariant === v.label
+                        ? 'border-white bg-slate-800 text-white'
+                        : 'border-slate-700 text-slate-300'
+                    }`}
+                  >
+                    {v.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <% } %>
+
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <% if (has('cart')) { %>
+            <button
+              onClick={async () => {
+                await addItem(product._id, 1, selectedVariant);
+                setFeedback('Added to cart');
+              }}
+              style={{ backgroundColor: STORE_CONFIG.theme }}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium text-white hover:opacity-90"
+            >
+              <ShoppingCart className="w-4 h-4" />
+              <span>Add to Cart</span>
+            </button>
+            <% } %>
+
+            <% if (has('wishlist')) { %>
+            <button
+              onClick={handleWishlistToggle}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-700 text-sm text-slate-200 hover:bg-slate-800"
+            >
+              <Heart className="w-4 h-4" />
+              <span>Wishlist</span>
+            </button>
+            <% } %>
+          </div>
+
+          {feedback && <p className="text-sm text-teal-400">{feedback}</p>}
+        </div>
+      </div>
+
+      <% if (has('reviews')) { %>
+      <section className="rounded-xl border border-slate-800 bg-slate-900 p-6 sm:p-8 space-y-6">
+        <h2 className="text-xl font-semibold text-white">Customer Reviews ({reviews.length})</h2>
+        {user ? (
+          <form onSubmit={handleSubmitReview} className="space-y-3 border-b border-slate-800 pb-6">
+            <div className="flex items-center gap-4">
+              <label className="text-sm text-slate-300">Rating:</label>
+              <select
+                value={rating}
+                onChange={(e) => setRating(Number(e.target.value))}
+                className="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white"
+              >
+                {[5, 4, 3, 2, 1].map((n) => (
+                  <option key={n} value={n}>
+                    {n} Stars
+                  </option>
+                ))}
+              </select>
+            </div>
+            <textarea
+              required
+              rows={3}
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder="Write your review..."
+              className="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white"
+            />
+            <button
+              type="submit"
+              style={{ backgroundColor: STORE_CONFIG.theme }}
+              className="px-4 py-2 rounded-lg text-sm font-medium text-white"
+            >
+              Submit Review
+            </button>
+          </form>
+        ) : (
+          <p className="text-sm text-slate-400">Sign in to leave a verified review.</p>
+        )}
+
+        <div className="space-y-4">
+          {reviews.map((rev) => (
+            <div key={rev._id} className="border-b border-slate-800 pb-4 last:border-none">
+              <div className="flex items-center justify-between text-xs text-slate-400">
+                <span className="font-medium text-slate-200">{rev.userId?.name || 'Customer'}</span>
+                <span className="inline-flex items-center gap-1 text-amber-400">
+                  <Star className="w-3.5 h-3.5 fill-current" />
+                  {rev.rating}/5
+                </span>
+              </div>
+              <p className="text-sm text-slate-300 mt-1">{rev.comment}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+      <% } %>
+    </div>
+  );
+}

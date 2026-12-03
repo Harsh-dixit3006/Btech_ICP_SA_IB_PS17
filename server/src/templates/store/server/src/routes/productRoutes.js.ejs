@@ -1,0 +1,22 @@
+import { Router } from 'express';
+import {
+  createProduct,
+  deleteProduct,
+  getProductById,
+  listProducts,
+  updateProduct,
+} from '../controllers/productController.js';
+<% if (has('auth') && has('admin')) { %>import { protect, requireAdmin } from '../middleware/auth.js';<% } %>
+
+const router = Router();
+
+router.get('/', listProducts);
+router.get('/:id', getProductById);
+
+<% if (has('auth') && has('admin')) { %>
+router.post('/', protect, requireAdmin, createProduct);
+router.patch('/:id', protect, requireAdmin, updateProduct);
+router.delete('/:id', protect, requireAdmin, deleteProduct);
+<% } %>
+
+export default router;

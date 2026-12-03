@@ -1,0 +1,46 @@
+import axios from 'axios';
+
+export const STORE_CONFIG = {
+  name: <%- JSON.stringify(store.name) %>,
+  currency: <%- JSON.stringify(store.currency) %>,
+  currencySymbol: <%- JSON.stringify(store.currencySymbol) %>,
+  theme: <%- JSON.stringify(store.theme) %>,
+  logoUrl: <%- JSON.stringify(store.logoUrl || '') %>,
+  description: <%- JSON.stringify(store.description || '') %>,
+  modules: <%- JSON.stringify(modules) %>,
+};
+
+let memoryToken = null;
+let guestCartId = null;
+
+export function setAuthToken(token) {
+  memoryToken = token;
+}
+
+export function getGuestCartId() {
+  if (!guestCartId) {
+    guestCartId = `guest_${Math.random().toString(36).slice(2, 12)}`;
+  }
+  return guestCartId;
+}
+
+export const api = axios.create({
+  baseURL: '/api/v1',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+api.interceptors.request.use((config) => {
+  if (memoryToken) {
+    config.headers.Authorization = `Bearer ${memoryToken}`;
+  }
+  <% if (has('cart') && options.cart.guestCartEnabled) { %>
+  config.headers['x-cart-session'] = getGuestCartId();
+  <% } %>
+  return config;
+});
+
+export function formatMoney(amount) {
+  return `${STORE_CONFIG.currencySymbol}${Number(amount || 0).toFixed(2)}`;
+}
