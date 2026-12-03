@@ -1,16 +1,87 @@
 import crypto from 'crypto';
 import os from 'os';
 import path from 'path';
+import { fileURLToPath } from 'node:url';
 import fs from 'fs-extra';
 import { DEFAULT_MODULE_CATALOGUE } from '../config/moduleCatalogue.js';
 import { buildClientAppMarkers, buildServerRouteMarkers } from './merge.js';
-import { renderTemplateToFile, writeSafeFile } from './render.js';
+import { renderTemplateToFile, TEMPLATES_ROOT, writeSafeFile } from './render.js';
 import { validateStoreConfiguration } from './validate.js';
 import { createProjectZip } from './zip.js';
+import { get as getCachedZip, keyFor, put as cacheZip } from './cache.js';
 import { AppError } from '../utils/response.js';
 
 const downloadRegistry = new Map();
 const DOWNLOAD_TTL_MS = 15 * 60 * 1000;
+const GENERATOR_SOURCE_FILES = [
+  new URL('./cache.js', import.meta.url),
+  new URL('./generate.js', import.meta.url),
+  new URL('./merge.js', import.meta.url),
+  new URL('./render.js', import.meta.url),
+  new URL('./resolve.js', import.meta.url),
+  new URL('./validate.js', import.meta.url),
+  new URL('./zip.js', import.meta.url),
+  new URL('../config/moduleCatalogue.js', import.meta.url),
+];
+
+async function getGeneratorFingerprint() {
+  const files = [...GENERATOR_SOURCE_FILES];
+  async function collectTemplates(directory) {
+    const entries = await fs.readdir(directory, { withFileTypes: true });
+    for (const entry of entries) {
+      const file = path.join(directory, entry.name);
+      if (entry.isDirectory()) {
+        await collectTemplates(file);
+      } else if (entry.isFile()) {
+        files.push(file);
+      }
+    }
+  }
+  await collectTemplates(TEMPLATES_ROOT);
+  const generatorDirectory = path.dirname(fileURLToPath(import.meta.url));
+  const normalizedFiles = files.map((file) =>
+    file instanceof URL ? fileURLToPath(file) : file
+  );
+  normalizedFiles.sort((a, b) =>
+    path.relative(generatorDirectory, a).localeCompare(path.relative(generatorDirectory, b))
+  );
+
+  const hash = crypto.createHash('sha256');
+  for (const file of normalizedFiles) {
+    hash
+      .update(path.relative(generatorDirectory, file))
+      .update('\0')
+      .update(await fs.readFile(file))
+      .update('\0');
+  }
+  return hash.digest('hex');
+}
+
+async function finalizeGeneratedZip(zipResult, { slug, ownerId, keepZipForDownload, resolution }) {
+  let downloadToken = null;
+  if (keepZipForDownload) {
+    downloadToken = crypto.randomBytes(24).toString('hex');
+    downloadRegistry.set(downloadToken, {
+      zipPath: zipResult.zipPath,
+      fileName: `${slug}.zip`,
+      ownerId: ownerId ? String(ownerId) : null,
+      expiresAt: Date.now() + DOWNLOAD_TTL_MS,
+    });
+  } else {
+    await fs.remove(zipResult.zipPath);
+  }
+
+  return {
+    downloadToken,
+    fileName: `${slug}.zip`,
+    fileCount: zipResult.fileCount,
+    sizeBytes: zipResult.sizeBytes,
+    resolvedModules: resolution.resolvedModules,
+    autoAdded: resolution.autoAdded,
+    fileTree: resolution.fileTree,
+    requiredEnvKeys: resolution.requiredEnvKeys,
+  };
+}
 
 export function slugifyStoreName(name) {
   return (
@@ -184,6 +255,11 @@ export async function generateStoreProject({
   const slug = slugifyStoreName(config.store.name);
   const zipDir = path.join(os.tmpdir(), 'aeb-zips');
   const zipPath = path.join(zipDir, `${buildUuid}.zip`);
+  const cacheKey = keyFor({
+    config: { store: config.store, modules: config.modules, options: config.options },
+    customCatalogue,
+    generatorFingerprint: await getGeneratorFingerprint(),
+  });
 
   const currencySymbols = {
     INR: '₹',
@@ -251,6 +327,32 @@ export async function generateStoreProject({
   };
 
   try {
+    let cachedZipResult = null;
+    try {
+      const cachedZipPath = await getCachedZip(cacheKey);
+      if (cachedZipPath) {
+        await fs.ensureDir(zipDir);
+        await fs.copyFile(cachedZipPath, zipPath);
+        const stat = await fs.stat(zipPath);
+        cachedZipResult = {
+          zipPath,
+          sizeBytes: stat.size,
+          fileCount: resolution.fileTree.length,
+        };
+      }
+    } catch (err) {
+      await fs.remove(zipPath);
+      console.warn('Generation cache read failed; generating a fresh archive:', err);
+    }
+    if (cachedZipResult) {
+      return finalizeGeneratedZip(cachedZipResult, {
+        slug,
+        ownerId,
+        keepZipForDownload,
+        resolution,
+      });
+    }
+
     await fs.ensureDir(tempWorkDir);
 
     // 1. Base root files
@@ -393,30 +495,12 @@ export async function generateStoreProject({
 
     // 5. Create ZIP
     const zipResult = await createProjectZip(tempWorkDir, zipPath, slug);
-
-    let downloadToken = null;
-    if (keepZipForDownload) {
-      downloadToken = crypto.randomBytes(24).toString('hex');
-      downloadRegistry.set(downloadToken, {
-        zipPath: zipResult.zipPath,
-        fileName: `${slug}.zip`,
-        ownerId: ownerId ? String(ownerId) : null,
-        expiresAt: Date.now() + DOWNLOAD_TTL_MS,
-      });
-    } else {
-      await fs.remove(zipPath);
+    try {
+      await cacheZip(cacheKey, zipResult.zipPath);
+    } catch (err) {
+      console.warn('Generation cache write failed; archive is still available:', err);
     }
-
-    return {
-      downloadToken,
-      fileName: `${slug}.zip`,
-      fileCount: zipResult.fileCount,
-      sizeBytes: zipResult.sizeBytes,
-      resolvedModules: resolved,
-      autoAdded: resolution.autoAdded,
-      fileTree: resolution.fileTree,
-      requiredEnvKeys: resolution.requiredEnvKeys,
-    };
+    return finalizeGeneratedZip(zipResult, { slug, ownerId, keepZipForDownload, resolution });
   } finally {
     // Always remove temporary working directory
     await fs.remove(tempWorkDir).catch(() => {});
