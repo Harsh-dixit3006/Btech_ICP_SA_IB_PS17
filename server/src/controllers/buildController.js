@@ -1,29 +1,14 @@
-import { z } from 'zod';
 import { Build } from '../models/Build.js';
 import { Module } from '../models/Module.js';
 import { buildEnvExampleContent, buildReadmeContent } from '../generator/generate.js';
-import { resolveDependencies } from '../generator/resolve.js';
-import { validateStoreConfiguration } from '../generator/validate.js';
+import {
+  buildCreateSchema,
+  buildUpdateSchema,
+  resolveSavedBuildSchema,
+  storeConfigSchema,
+  validateStoreConfiguration,
+} from '../generator/validate.js';
 import { sendError, sendSuccess } from '../utils/response.js';
-
-const buildCreateSchema = z.object({
-  name: z.string().trim().min(2, 'Build name must be at least 2 characters').max(100),
-  store: z.object({
-    name: z.string().trim().min(2, 'Store name must be at least 2 characters').max(60),
-    currency: z.enum(['INR', 'USD', 'EUR']).default('USD'),
-    theme: z
-      .string()
-      .trim()
-      .regex(/^#[0-9A-Fa-f]{6}$/, 'Theme color must be a valid hex color')
-      .default('#6366F1'),
-    logoUrl: z.string().trim().optional().default(''),
-    description: z.string().trim().max(300).optional().default(''),
-  }),
-  modules: z.array(z.string().trim().min(1)).min(1, 'Select at least one module'),
-  options: z.record(z.string(), z.any()).optional().default({}),
-});
-
-const buildUpdateSchema = buildCreateSchema.partial();
 
 async function getCatalogueFromDb() {
   const mods = await Module.find().sort({ order: 1 }).lean();
@@ -32,6 +17,8 @@ async function getCatalogueFromDb() {
 
 export const createBuildMiddlewareSchema = buildCreateSchema;
 export const updateBuildMiddlewareSchema = buildUpdateSchema;
+export const resolvePreviewMiddlewareSchema = storeConfigSchema;
+export const resolveSavedBuildMiddlewareSchema = resolveSavedBuildSchema;
 
 export async function createBuild(req, res, next) {
   try {
@@ -204,18 +191,31 @@ export async function resolveSavedBuild(req, res, next) {
     }
 
     const catalogue = await getCatalogueFromDb();
-    const modulesInput = Array.isArray(req.body?.modules) ? req.body.modules : build.modules;
-    const optionsInput = req.body?.options || build.options || {};
-    const resolution = resolveDependencies(modulesInput, optionsInput, catalogue);
+    const body = req.validatedBody || req.body || {};
+    const modulesInput = Array.isArray(body.modules) ? body.modules : build.modules;
+    const optionsInput = body.options !== undefined ? body.options : build.options || {};
     const storeConfig = { store: build.store, modules: modulesInput, options: optionsInput };
+
+    const validation = validateStoreConfiguration(storeConfig, catalogue);
+    if (!validation.valid) {
+      return sendError(
+        res,
+        'VALIDATION_ERROR',
+        validation.issues[0]?.message || 'Configuration validation failed',
+        400,
+        validation.issues
+      );
+    }
+
+    const { config, resolution } = validation;
 
     return sendSuccess(
       res,
       {
         build,
         resolution,
-        envPreview: buildEnvExampleContent(resolution, storeConfig),
-        readmePreview: buildReadmeContent(storeConfig, resolution),
+        envPreview: buildEnvExampleContent(resolution, config),
+        readmePreview: buildReadmeContent(config, resolution),
       },
       'Dependencies resolved'
     );
@@ -227,7 +227,7 @@ export async function resolveSavedBuild(req, res, next) {
 export async function resolvePreview(req, res, next) {
   try {
     const catalogue = await getCatalogueFromDb();
-    const validation = validateStoreConfiguration(req.body, catalogue);
+    const validation = validateStoreConfiguration(req.validatedBody || req.body, catalogue);
     if (!validation.valid) {
       return sendError(
         res,
