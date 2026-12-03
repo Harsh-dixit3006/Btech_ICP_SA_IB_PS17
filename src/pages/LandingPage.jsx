@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   ArrowRight,
+  Check,
+  ChevronRight,
+  Code2,
   Box,
   ClipboardList,
   CreditCard,
@@ -17,6 +21,7 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import heroArtwork from '../assets/images/hero_store_architecture_1796295361534.jpg';
 
 const ICON_MAP = {
   ShieldCheck,
@@ -34,6 +39,7 @@ const ICON_MAP = {
 
 export default function LandingPage() {
   const { user } = useAuth();
+  const reduceMotion = useReducedMotion();
   const [modules, setModules] = useState([]);
 
   useEffect(() => {
@@ -44,93 +50,92 @@ export default function LandingPage() {
   }, []);
 
   return (
-    <div className="space-y-24 pb-20">
+    <div className="landing-page space-y-24 pb-20">
       {/* Hero Section */}
-      <section className="max-w-7xl mx-auto px-6 pt-14 lg:pt-20">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
-          <div className="lg:col-span-6 flex flex-col justify-center space-y-6">
-            <p className="text-xs font-mono text-[#14B8A6] tracking-wide">
-              MERN Code-Generation Engine
+      <section className="hero-section max-w-7xl mx-auto px-6 pt-14 lg:pt-24">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
+          <div className="hero-copy lg:col-span-5 flex flex-col justify-center space-y-6">
+            <p className="hero-eyebrow inline-flex w-fit items-center gap-2 rounded-full border border-[#14B8A6]/20 bg-[#14B8A6]/[0.06] px-3 py-1.5 text-[11px] font-mono text-[#69DBCE] tracking-wide">
+              <span className="hero-live-dot h-1.5 w-1.5 rounded-full bg-[#14B8A6]" />
+              YOUR STORE. YOUR STACK.
             </p>
             <h1
-              className="text-4xl lg:text-5xl font-bold text-[#E5E9F5] leading-[1.12] tracking-tight"
+              className="hero-title text-4xl lg:text-[3.6rem] font-semibold text-[#F5F6FF] leading-[1.06] tracking-[-0.045em]"
               style={{ textWrap: 'balance' }}
             >
-              Configure modular e-commerce stores and download runnable MERN codebases
+              Your next store starts with a few smart choices.
             </h1>
-            <p className="text-base text-[#8A93AD] leading-relaxed max-w-xl">
-              Select your storefront branding, choose commerce modules, let the dependency engine
-              resolve prerequisites topologically, and export a formatted, independent React,
-              Express, and MongoDB project as a ZIP archive.
+            <p className="text-[15px] text-[#9CA5BC] leading-[1.8] max-w-xl">
+              Shape the storefront. Pick the features you need. Get a clean, runnable React,
+              Express, and MongoDB codebase—ready to make your own.
             </p>
             <div className="flex flex-wrap items-center gap-4 pt-2">
               <Link
                 to={user ? '/build' : '/signup'}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[#6366F1] text-sm font-semibold text-white hover:bg-[#5558E6] transition-colors whitespace-nowrap shrink-0"
+                className="hero-cta inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#7069F7] text-sm font-semibold text-white hover:bg-[#817BF9] transition-colors whitespace-nowrap shrink-0"
               >
                 <span>{user ? 'Open Store Builder' : 'Get Started'}</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <Link
                 to={user ? '/dashboard' : '/login'}
-                className="inline-flex items-center px-5 py-3 rounded-lg border border-[#27304A] bg-[#151B2E] text-sm font-medium text-[#E5E9F5] hover:border-[#6366F1] transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center px-5 py-3.5 rounded-xl border border-white/[0.11] bg-white/[0.035] text-sm font-medium text-[#D7DAE7] hover:border-white/25 transition-colors whitespace-nowrap shrink-0"
               >
                 {user ? 'View Saved Builds' : 'Sign In'}
               </Link>
             </div>
           </div>
 
-          <div className="lg:col-span-6">
-            <div className="h-full rounded-xl border border-[#27304A] bg-[#151B2E] overflow-hidden">
-              <img
-                src="/src/assets/images/hero_store_architecture_1796295361534.jpg"
-                alt="Modular MERN e-commerce storefront architecture blocks"
-                className="w-full h-full object-cover min-h-[280px]"
-                referrerPolicy="no-referrer"
-              />
+          <div className="hero-stage lg:col-span-7 relative">
+            <div className="hero-glow" aria-hidden="true" />
+            <div className="hero-window">
+              <div className="hero-window-bar">
+                <div className="flex items-center gap-1.5"><i /><i /><i /></div>
+                <span>YOUR STORE PREVIEW</span>
+                <span className="hero-window-ready"><span /> READY TO BUILD</span>
+              </div>
+              <div className="hero-artwork">
+                <img src={heroArtwork} alt="Store builder preview showing a modular e-commerce storefront architecture" />
+                <div className="hero-art-overlay" />
+                <div className="hero-build-label"><span className="font-mono text-[10px] text-[#7DDDD2]">LIVE PREVIEW</span><strong>Your vision, in modules.</strong><span>Composable commerce, ready for your brand.</span></div>
+                <div className="hero-stack-chip"><span>REACT</span><span>EXPRESS</span><span>MONGODB</span><span className="hero-chip-dot" /></div>
+              </div>
+              <div className="hero-window-footer"><span><Check /> Modules snap together automatically</span><span>FULL-STACK EXPORT <ChevronRight /></span></div>
             </div>
+            <div className="hero-float-card"><div className="hero-float-icon"><Code2 /></div><div><strong>Your codebase</strong><span>Generated for your build</span></div><div className="hero-float-check"><Check /></div></div>
           </div>
         </div>
       </section>
 
       {/* How It Works */}
-      <section className="max-w-7xl mx-auto px-6 space-y-8">
-        <div className="max-w-2xl space-y-2">
-          <h2 className="text-2xl lg:text-3xl font-bold text-[#E5E9F5]">
-            How the builder pipeline works
+      <section className="how-section max-w-7xl mx-auto px-6 space-y-10">
+        <div className="how-heading max-w-2xl space-y-3">
+          <p className="text-[11px] font-mono tracking-[0.2em] text-[#70D6CC]">THOUGHTFULLY SIMPLE</p>
+          <h2 className="text-2xl lg:text-3xl font-semibold tracking-tight text-[#F0F1F8]">
+            From first idea to ready-to-run.
           </h2>
           <p className="text-sm text-[#8A93AD]">
-            Every downloaded ZIP is deterministically assembled from EJS templates, Prettier
-            formatting, and marker-based route merging.
+            A clear path from the store you imagine to a codebase you can run and shape.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="rounded-xl border border-[#27304A] bg-[#151B2E] p-6 space-y-3">
-            <p className="text-xs font-mono text-[#6366F1]">01. Configure & Select</p>
-            <h3 className="text-lg font-semibold text-[#E5E9F5]">Store Basics & Modules</h3>
-            <p className="text-sm text-[#8A93AD] leading-relaxed">
-              Define store name, currency (INR, USD, EUR), accent theme, and toggle modules from
-              catalog and cart to payments and reviews.
-            </p>
-          </div>
-          <div className="rounded-xl border border-[#27304A] bg-[#151B2E] p-6 space-y-3">
-            <p className="text-xs font-mono text-[#14B8A6]">02. Resolve Graph</p>
-            <h3 className="text-lg font-semibold text-[#E5E9F5]">Automatic Dependencies</h3>
-            <p className="text-sm text-[#8A93AD] leading-relaxed">
-              Enabling Payments automatically resolves Orders, Cart, Products, and Auth in
-              topological order while rejecting cycles or invalid states.
-            </p>
-          </div>
-          <div className="rounded-xl border border-[#27304A] bg-[#151B2E] p-6 space-y-3">
-            <p className="text-xs font-mono text-[#F59E0B]">03. Generate & Run</p>
-            <h3 className="text-lg font-semibold text-[#E5E9F5]">Independent MERN ZIP</h3>
-            <p className="text-sm text-[#8A93AD] leading-relaxed">
-              Outputs Express routes, Mongoose schemas, React pages, dynamic .env.example, seed
-              scripts, and README packaged via archiver.
-            </p>
-          </div>
-        </div>
+        <motion.div className="how-grid" initial={reduceMotion ? false : 'hidden'} whileInView={reduceMotion ? undefined : 'visible'} viewport={{ once: true, amount: 0.2 }} variants={{ visible: { transition: { staggerChildren: 0.16 } } }}>
+          {[
+            { number: '01', label: 'MAKE IT YOURS', color: 'purple', icon: '✳', title: 'Start with your storefront', text: 'Choose a name, currency, and accent color. Set the feeling before the features.', chips: ['Your brand', 'Your currency'] },
+            { number: '02', label: 'PICK WHAT MATTERS', color: 'teal', icon: '⌘', title: 'Choose your building blocks', text: 'Select the commerce modules you want. Dependencies are resolved for you, in the right order.', chips: ['Smart dependencies', 'Clear module map'] },
+            { number: '03', label: 'READY WHEN YOU ARE', color: 'amber', icon: '↗', title: 'Take your code and run', text: 'Download a formatted MERN project with routes, data models, setup instructions, and seed scripts.', chips: ['Runnable project', 'Ready to extend'] },
+          ].map((step, index) => (
+            <motion.article key={step.number} className={`how-card how-card-${step.color}`} variants={{ hidden: { opacity: 0, y: 25 }, visible: { opacity: 1, y: 0, transition: { duration: 0.65, ease: [0.22, 1, 0.36, 1] } } }}>
+              <div className="how-card-top"><span className="how-number">{step.number}</span><span className="how-icon" aria-hidden="true">{step.icon}</span></div>
+              <p className="how-label">{step.label}</p>
+              <h3>{step.title}</h3>
+              <p className="how-description">{step.text}</p>
+              <div className="how-chips">{step.chips.map((chip) => <span key={chip}>{chip}</span>)}</div>
+              <div className="how-card-orb" aria-hidden="true" />
+            </motion.article>
+          ))}
+          <div className="how-connector" aria-hidden="true"><span /><span /></div>
+        </motion.div>
       </section>
 
       {/* Module Catalogue Showcase */}
