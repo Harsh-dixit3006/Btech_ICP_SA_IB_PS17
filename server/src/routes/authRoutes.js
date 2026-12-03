@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
 import {
   adminBootstrapStatus,
   bootstrapAdmin,
@@ -11,21 +10,8 @@ import {
   registerSchema,
 } from '../controllers/authController.js';
 import { protect } from '../middleware/auth.js';
+import { authLimiter } from '../middleware/security.js';
 import { validateBody } from '../middleware/validateRequest.js';
-
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 60,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    success: false,
-    error: {
-      code: 'RATE_LIMITED',
-      message: 'Too many authentication attempts. Please try again shortly.',
-    },
-  },
-});
 
 const router = Router();
 
