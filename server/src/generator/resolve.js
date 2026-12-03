@@ -1,7 +1,15 @@
 import { DEFAULT_MODULE_CATALOGUE } from '../config/moduleCatalogue.js';
 import { AppError } from '../utils/response.js';
 
-export function buildBaseFileTree(resolvedModules, options = {}) {
+function toCatalogueMap(customCatalogue = null) {
+  const catalogueList =
+    Array.isArray(customCatalogue) && customCatalogue.length > 0
+      ? customCatalogue
+      : DEFAULT_MODULE_CATALOGUE;
+  return new Map(catalogueList.map((m) => [m.key, m]));
+}
+
+export function buildBaseFileTree(resolvedModules, options = {}, customCatalogue = null) {
   const files = new Set([
     '.env.example',
     '.gitignore',
@@ -24,7 +32,7 @@ export function buildBaseFileTree(resolvedModules, options = {}) {
     'client/src/pages/HomePage.jsx',
   ]);
 
-  const catalogueMap = new Map(DEFAULT_MODULE_CATALOGUE.map((m) => [m.key, m]));
+  const catalogueMap = toCatalogueMap(customCatalogue);
   for (const modKey of resolvedModules) {
     const mod = catalogueMap.get(modKey);
     if (mod && Array.isArray(mod.templates)) {
@@ -47,11 +55,7 @@ export function resolveDependencies(selectedModules, options = {}, customCatalog
     throw new AppError('INVALID_MODULES', 'Modules must be provided as an array of module keys', 400);
   }
 
-  const catalogueList = customCatalogue || DEFAULT_MODULE_CATALOGUE;
-  const catalogueMap = new Map();
-  for (const item of catalogueList) {
-    catalogueMap.set(item.key, item);
-  }
+  const catalogueMap = toCatalogueMap(customCatalogue);
 
   const normalizedSelected = Array.from(
     new Set(
@@ -217,7 +221,7 @@ export function resolveDependencies(selectedModules, options = {}, customCatalog
   }
 
   const requiredEnvKeys = Array.from(envKeyMap.values());
-  const fileTree = buildBaseFileTree(resolvedModules, options);
+  const fileTree = buildBaseFileTree(resolvedModules, options, customCatalogue);
 
   return {
     selectedModules: sortedSelection,

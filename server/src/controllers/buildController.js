@@ -215,7 +215,7 @@ export async function resolveSavedBuild(req, res, next) {
         build,
         resolution,
         envPreview: buildEnvExampleContent(resolution, config),
-        readmePreview: buildReadmeContent(config, resolution),
+        readmePreview: buildReadmeContent(config, resolution, catalogue),
       },
       'Dependencies resolved'
     );
@@ -245,7 +245,7 @@ export async function resolvePreview(req, res, next) {
         valid: true,
         resolution,
         envPreview: buildEnvExampleContent(resolution, config),
-        readmePreview: buildReadmeContent(config, resolution),
+        readmePreview: buildReadmeContent(config, resolution, catalogue),
       },
       'Configuration validated and dependencies resolved'
     );

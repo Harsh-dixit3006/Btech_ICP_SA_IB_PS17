@@ -44,8 +44,16 @@ export function buildEnvExampleContent(resolution, storeConfig) {
   return lines.join('\n');
 }
 
-export function buildReadmeContent(storeConfig, resolution) {
-  const catalogueMap = new Map(DEFAULT_MODULE_CATALOGUE.map((m) => [m.key, m]));
+function toCatalogueMap(customCatalogue = null) {
+  const catalogueList =
+    Array.isArray(customCatalogue) && customCatalogue.length > 0
+      ? customCatalogue
+      : DEFAULT_MODULE_CATALOGUE;
+  return new Map(catalogueList.map((m) => [m.key, m]));
+}
+
+export function buildReadmeContent(storeConfig, resolution, customCatalogue = null) {
+  const catalogueMap = toCatalogueMap(customCatalogue);
   const slug = slugifyStoreName(storeConfig.store.name);
   const hasAuth = resolution.resolvedModules.includes('auth');
   const hasPayments = resolution.resolvedModules.includes('payments');
@@ -262,7 +270,7 @@ export async function generateStoreProject({
     await writeSafeFile(
       tempWorkDir,
       'README.md',
-      buildReadmeContent(config, resolution),
+      buildReadmeContent(config, resolution, customCatalogue),
       true
     );
 
@@ -366,7 +374,7 @@ export async function generateStoreProject({
     );
 
     // 4. Module templates
-    const catalogueMap = new Map(DEFAULT_MODULE_CATALOGUE.map((m) => [m.key, m]));
+    const catalogueMap = toCatalogueMap(customCatalogue);
     for (const modKey of resolved) {
       const mod = catalogueMap.get(modKey);
       for (const relFile of mod?.templates || []) {
