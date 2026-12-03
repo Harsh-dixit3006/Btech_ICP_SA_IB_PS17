@@ -1,0 +1,6 @@
+{
+  "name": "ForgeCart — Autonomous E-Commerce Builder",
+  "description": "Configure modular MERN e-commerce stores with automatic dependency resolution and download runnable full-stack codebases.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
