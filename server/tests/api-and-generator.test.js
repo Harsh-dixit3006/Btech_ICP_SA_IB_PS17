@@ -232,7 +232,7 @@ test('Generated .env.example contains dynamic module keys and ZIP extracts valid
     await fs.ensureDir(extractDir);
     const savedZip = path.join(extractDir, 'store.zip');
     await fs.writeFile(savedZip, zipBuffer);
-    await execFileAsync('unzip', ['-q', savedZip, '-d', extractDir]);
+    await execFileAsync('tar', ['-xf', savedZip, '-C', extractDir]);
 
     const storeRoot = path.join(extractDir, 'chrono-lab');
     assert.ok(await fs.pathExists(path.join(storeRoot, 'package.json')));
