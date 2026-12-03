@@ -87,6 +87,8 @@ npm test
 
 ## API Documentation (`/api/v1`)
 
+For complete request/response schemas, authentication/CSRF rules, rate limits, and error codes, see [docs/API.md](./docs/API.md).
+
 All endpoints return `{ success: true, data, message }` on success or `{ success: false, error: { code, message } }` on failure.
 
 ### Auth
