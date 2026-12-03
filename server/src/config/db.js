@@ -9,8 +9,15 @@ export async function connectDB(overrideUri = '') {
     return mongoose.connection;
   }
 
-  const { mongoUri } = getEnv();
+  const { mongoUri, nodeEnv, allowMemoryDb } = getEnv();
   const targetUri = overrideUri || mongoUri;
+  const requirePersistentDb = nodeEnv === 'production' && !allowMemoryDb;
+
+  if (!targetUri && requirePersistentDb) {
+    throw new Error(
+      'MONGO_URI is required in production. Set MONGO_URI or explicitly enable ALLOW_MEMORY_DB=true.'
+    );
+  }
 
   if (targetUri) {
     try {
@@ -20,10 +27,13 @@ export async function connectDB(overrideUri = '') {
       });
       return mongoose.connection;
     } catch (err) {
+      await mongoose.disconnect().catch(() => {});
+      if (requirePersistentDb) {
+        throw new Error(`Failed to connect to configured MONGO_URI in production: ${err.message}`);
+      }
       console.warn(
         `Unable to connect to configured MONGO_URI (${err.message}). Falling back to local in-memory MongoDB.`
       );
-      await mongoose.disconnect().catch(() => {});
     }
   }
 
